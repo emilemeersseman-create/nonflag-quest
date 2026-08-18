@@ -1,0 +1,79 @@
+export type Role = "user" | "assistant" | "system";
+
+export type Pace = "glacial" | "grounded" | "brisk" | "legendary";
+
+export const PACE_OPTIONS: { id: Pace; label: string; blurb: string }[] = [
+  { id: "glacial", label: "Glacial", blurb: "Punishingly historical. Generations to build a fortune. Setbacks are common." },
+  { id: "grounded", label: "Grounded", blurb: "Realistic. Wealth compounds slowly through patient work and a few breaks." },
+  { id: "brisk", label: "Brisk", blurb: "Novelistic. Years, not decades. Bold moves pay off if you take real risks." },
+  { id: "legendary", label: "Legendary", blurb: "Arcade. You ascend quickly. Luck favors you. For power-fantasy runs." },
+];
+
+export const PACE_GUIDANCE: Record<Pace, string> = {
+  glacial:
+    "PACING: GLACIAL. Wealth grows only through years of grinding labor, inheritance, or rare windfalls. A successful merchant in this era might double their capital over a DECADE, not a year. Most ventures yield modest returns; many fail outright. Reverses (bad harvests, shipwrecks, plagues, wars, defaulting clients, taxation, theft, fraud, family obligations) should occur regularly and bite hard. The player should NEVER become the richest person in the room, let alone the world, without decades of in-world time and dramatic, earned reversals. Apply heavy friction: bribes, guild dues, lost ships, dishonest partners. Be willing to shrink the player's net worth.",
+  grounded:
+    "PACING: GROUNDED. Wealth compounds at a believable historical rate (single-digit annual returns are typical; double-digit is exceptional). A clever, well-positioned operator can build a serious fortune over 10–25 in-world years. Setbacks happen often enough to matter — perhaps one meaningful reverse every few in-world months. Do not let the player snowball into world-historic riches inside a handful of years; if their actions trend that way, introduce credible obstacles (rivals, political shifts, lawsuits, market crashes, family crises).",
+  brisk:
+    "PACING: BRISK. Novelistic pacing — bold, well-reasoned moves pay off within months to a few years. The player can become regionally significant in 5–10 in-world years, but global prominence still takes a full lifetime arc. Maintain consequence: every big win should plant the seed of a future threat (rivals, enemies, regulatory backlash). Avoid runaway compounding without earned drama.",
+  legendary:
+    "PACING: LEGENDARY. Power-fantasy mode. Schemes succeed often, luck breaks the player's way, and ascension is fast. Still keep the world coherent — name real rivals, factions and historical events — but do not throttle growth. Reserve setbacks for moments of high drama.",
+};
+
+
+export interface ChatMessage {
+  id: string;
+  role: Role;
+  content: string;
+  ts: number;
+}
+
+export interface LedgerEntry {
+  label: string;
+  value: string; // free-form: "£12,000", "120 ducats", etc.
+  note?: string;
+}
+
+export interface WorldState {
+  netWorth: string;
+  currency: string;
+  assets: LedgerEntry[];
+  incomeStreams: LedgerEntry[];
+  liabilities: LedgerEntry[];
+  relationships: LedgerEntry[]; // key people / factions and standing
+  keyFacts: string[]; // durable lore the AI must remember
+  currentDate: string; // in-world date
+  location: string;
+}
+
+export interface Campaign {
+  id: string;
+  title: string;
+  setup: {
+    persona: string; // who the user is roleplaying as
+    era: string;     // year / period
+    setting: string; // location, context
+    tone: string;    // gritty / grand / educational
+    pace: Pace;      // how fast wealth/influence scales
+  };
+  createdAt: number;
+  updatedAt: number;
+  messages: ChatMessage[];
+  /** Rolling summary that compresses older turns. */
+  summary: string;
+  /** Index in messages[] up to (and including) which turns are summarized. */
+  summarizedThrough: number;
+  world: WorldState;
+}
+
+export const emptyWorld = (): WorldState => ({
+  netWorth: "Unknown",
+  currency: "",
+  assets: [],
+  incomeStreams: [],
+  liabilities: [],
+  relationships: [],
+  keyFacts: [],
+  currentDate: "",
+  location: "",
+});

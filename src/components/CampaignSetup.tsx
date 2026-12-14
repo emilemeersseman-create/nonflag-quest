@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { storage } from "@/lib/storage";
-import type { Campaign, Pace } from "@/lib/types";
+import type { Campaign, Pace, Picture } from "@/lib/types";
 import { PACE_OPTIONS } from "@/lib/types";
+import { PictureUpload } from "@/components/PictureUpload";
+import { PictureAttachment } from "@/components/PictureAttachment";
+import { Button } from "@/components/ui/button";
 
 const PRESETS = [
   {
@@ -41,6 +44,8 @@ export function CampaignSetup({
   const [setting, setSetting] = useState("");
   const [tone, setTone] = useState("Gritty, modern, dialogue-heavy.");
   const [pace, setPace] = useState<Pace>("grounded");
+  const [pictures, setPictures] = useState<Picture[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   const usePreset = (p: typeof PRESETS[number]) => {
     setTitle(p.title);
@@ -52,9 +57,9 @@ export function CampaignSetup({
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!persona.trim() || !era.trim()) return;
+    if (!persona.trim() || !era.trim() || uploading) return;
     const c = storage.create(
-      { persona: persona.trim(), era: era.trim(), setting: setting.trim(), tone: tone.trim(), pace },
+      { persona: persona.trim(), era: era.trim(), setting: setting.trim(), tone: tone.trim(), pace, pictures },
       title.trim() || persona.slice(0, 40),
     );
     onStart(c);
@@ -63,19 +68,19 @@ export function CampaignSetup({
   return (
     <div className="mx-auto max-w-3xl px-6 py-16">
       {onCancel && (
-        <button
+        <Button
           type="button"
           onClick={onCancel}
           className="mb-6 rounded border border-border px-3 py-1.5 text-xs uppercase tracking-[0.2em] text-muted-foreground hover:border-gold hover:text-gold"
         >
           ← Back to chronicles
-        </button>
+        </Button>
       )}
       <div className="mb-12 text-center">
         <div className="divider-ornament mb-6 text-sm uppercase tracking-[0.4em]">
           <span>Quest</span>
         </div>
-        <h1 className="font-serif text-6xl font-medium text-gold">Begin a Quest</h1>
+        <h1 className="font-serif text-4xl font-medium text-gold sm:text-6xl">Begin a Quest</h1>
         <p className="mt-4 font-serif text-lg italic text-muted-foreground">
           One scene at a time. Talk your way up from nothing.
         </p>
@@ -100,7 +105,14 @@ export function CampaignSetup({
         </div>
       </div>
 
-      <form onSubmit={submit} className="space-y-5 rounded border border-border bg-card/60 p-8 shadow-gold">
+      <form onSubmit={submit} className="space-y-5 rounded border border-border bg-card/60 p-4 shadow-gold sm:p-8">
+        <div>
+          <span className="mb-2 block text-xs uppercase tracking-[0.25em] text-muted-foreground">Campaign pictures</span>
+          <div className="flex flex-wrap gap-2">
+            {pictures.map((picture) => <PictureAttachment key={picture.path} picture={picture} onRemove={() => setPictures((items) => items.filter((item) => item.path !== picture.path))} />)}
+          </div>
+          <PictureUpload onBusyChange={setUploading} onUploaded={(picture) => setPictures((items) => [...items, picture])} />
+        </div>
         <Field label="Quest title (optional)">
           <input
             value={title}
@@ -171,12 +183,13 @@ export function CampaignSetup({
           </div>
         </Field>
 
-        <button
+        <Button
           type="submit"
+          disabled={uploading}
           className="w-full rounded bg-gradient-gold px-6 py-3 font-serif text-lg font-medium tracking-wide text-ink shadow-gold transition-transform hover:scale-[1.01] active:scale-[0.99]"
         >
           Begin
-        </button>
+        </Button>
       </form>
     </div>
   );

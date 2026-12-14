@@ -7,6 +7,14 @@ import { storage } from "@/lib/storage";
 import type { Campaign } from "@/lib/types";
 
 export const Route = createFileRoute("/")({
+  head: () => ({ meta: [
+    { title: "Chronicle — Begin Your Quest" },
+    { name: "description", content: "Create a personal roleplaying chronicle, attach private campaign pictures, and listen to your story." },
+    { property: "og:title", content: "Chronicle — Begin Your Quest" },
+    { property: "og:description", content: "Create a personal roleplaying chronicle, attach private campaign pictures, and listen to your story." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
   component: Index,
 });
 
@@ -64,7 +72,7 @@ function Index() {
   }
 
   return (
-    <div className="flex h-screen flex-col bg-background">
+    <div className="flex h-dvh flex-col bg-background">
       <CampaignHeader
         campaign={campaign}
         allCampaigns={all}
@@ -105,6 +113,7 @@ function Index() {
       />
       <div className="flex min-h-0 flex-1">
         <ChatView
+          key={campaign.id}
           campaign={campaign}
           onUpdate={(c) => {
             setCampaign(c);

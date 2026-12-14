@@ -5,7 +5,8 @@ import { storage } from "@/lib/storage";
 import { MessageList, type Illustration } from "@/components/MessageList";
 import { ActionComposer } from "@/components/ActionComposer";
 import { streamImage } from "@/lib/streamImage";
-import type { Campaign, ChatMessage } from "@/lib/types";
+import type { Campaign, ChatMessage, Picture } from "@/lib/types";
+import { PictureAttachment } from "@/components/PictureAttachment";
 
 const KEEP_RECENT = 12; // verbatim recent messages sent to AI
 const COMPRESS_TRIGGER = 20; // when uncompressed messages exceed this, compress
@@ -33,7 +34,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
   }, [campaign.messages.length, loading]);
 
   const send = useCallback(
-    async (userText: string, isOpener = false) => {
+    async (userText: string, isOpener = false, pictures: Picture[] = []) => {
       setError(null);
       setLoading(true);
 
@@ -43,6 +44,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
         role: "user",
         content: userText,
         ts: Date.now(),
+        pictures,
       };
 
       let working: Campaign = isOpener ? base : { ...base, messages: [...base.messages, userMsg] };
@@ -66,7 +68,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
             summary: working.summary,
             world: working.world,
             recentMessages: recent,
-            userMessage: userText,
+             userMessage: userText || "I add a picture to my chronicle.",
           },
         });
 
@@ -150,7 +152,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSend = useCallback((text: string) => void send(text), [send]);
+  const handleSend = useCallback((text: string, pictures: Picture[]) => void send(text, false, pictures), [send]);
 
   const handleIllustrate = useCallback(async (message: ChatMessage) => {
     setIllustrations((prev) => ({
@@ -190,8 +192,9 @@ export function ChatView({ campaign, onUpdate }: Props) {
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-8 py-10">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-10">
         <div className="mx-auto max-w-3xl space-y-8">
+          {(campaign.setup.pictures?.length ?? 0) > 0 && <div className="flex flex-wrap gap-3">{campaign.setup.pictures?.map((picture) => <PictureAttachment key={picture.path} picture={picture} />)}</div>}
           {campaign.messages.length === 0 && !loading && (
             <div className="text-center font-serif italic text-muted-foreground">
               The ink is wet. The chronicle waits.

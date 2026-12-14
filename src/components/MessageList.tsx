@@ -1,6 +1,9 @@
 import { memo } from "react";
 import ReactMarkdown from "react-markdown";
 import type { ChatMessage } from "@/lib/types";
+import { PictureAttachment } from "@/components/PictureAttachment";
+import { ReadAloud } from "@/components/ReadAloud";
+import { Button } from "@/components/ui/button";
 
 const LEDGER_LABELS = ["Location", "Time", "Funds", "Stress", "Inventory", "Reputation"];
 
@@ -49,6 +52,7 @@ const MessageItem = memo(function MessageItem({
       <div className="flex justify-end">
         <div className="max-w-[80%] rounded border border-gold/30 bg-secondary/60 px-4 py-2.5 font-serif text-base italic text-foreground/90">
           {message.content}
+          {message.pictures?.map((picture) => <PictureAttachment key={picture.path} picture={picture} />)}
         </div>
       </div>
     );
@@ -77,20 +81,24 @@ const MessageItem = memo(function MessageItem({
         <p className="mt-2 text-sm text-destructive">{illustration.error}</p>
       )}
 
+      <div className="mt-3 flex flex-wrap items-start gap-2">
+        <ReadAloud text={isLatestAssistant ? formatLedger(message.content) : stripLedger(message.content)} />
       {onIllustrate && (
-        <button
+        <Button
           type="button"
           onClick={() => onIllustrate(message)}
           disabled={illustration?.loading}
-          className="mt-3 rounded border border-gold/40 px-3 py-1.5 font-serif text-xs uppercase tracking-[0.2em] text-gold transition-colors hover:bg-gold/10 disabled:cursor-not-allowed disabled:opacity-50"
+          variant="outline"
+          className="rounded border border-gold/40 px-3 py-1.5 font-serif text-xs uppercase tracking-[0.2em] text-gold transition-colors hover:bg-gold/10 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {illustration?.loading
             ? "Painting the scene…"
             : illustration?.url
               ? "Paint again"
               : "Illustrate this scene"}
-        </button>
+        </Button>
       )}
+      </div>
     </article>
   );
 });

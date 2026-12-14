@@ -21,11 +21,17 @@ export const PACE_GUIDANCE: Record<Pace, string> = {
 };
 
 
+export interface Picture {
+  path: string;
+  name: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: Role;
   content: string;
   ts: number;
+  pictures?: Picture[];
 }
 
 export interface LedgerEntry {
@@ -55,6 +61,7 @@ export interface Campaign {
     setting: string; // location, context
     tone: string;    // gritty / grand / educational
     pace: Pace;      // how fast wealth/influence scales
+    pictures?: Picture[];
   };
   createdAt: number;
   updatedAt: number;

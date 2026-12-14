@@ -13,17 +13,6 @@ interface Props {
   onImported: () => void;
 }
 
-function relativeTime(ts: number): string {
-  const secs = Math.max(0, Math.round((Date.now() - ts) / 1000));
-  if (secs < 10) return "just now";
-  if (secs < 60) return `${secs}s ago`;
-  const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.round(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.round(hrs / 24)}d ago`;
-}
-
 export function CampaignHeader({
   campaign,
   allCampaigns,
@@ -35,7 +24,6 @@ export function CampaignHeader({
 }: Props) {
   const [open, setOpen] = useState(false);
   const [paceOpen, setPaceOpen] = useState(false);
-  const [savedAt, setSavedAt] = useState<number | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
@@ -43,7 +31,6 @@ export function CampaignHeader({
 
   useEffect(() => {
     const sync = () => {
-      setSavedAt(storage.savedAt());
       setSaveError(storage.lastError());
     };
     sync();
@@ -103,24 +90,9 @@ export function CampaignHeader({
 
 
   return (
-    <header className="flex items-center justify-between border-b border-border bg-background/80 px-6 py-3 backdrop-blur">
-      <div className="flex items-center gap-4">
-        <div className="font-serif text-xs uppercase tracking-[0.4em] text-gold">Chronicle</div>
-        <div className="h-4 w-px bg-border" />
-        <div>
-          <div className="font-serif text-lg leading-tight text-foreground">{campaign.title}</div>
-          <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-            {campaign.setup.era} · {campaign.setup.setting || "—"}
-            {saveError ? (
-              <span className="ml-2 text-destructive">· not saved</span>
-            ) : savedAt ? (
-              <span className="ml-2 text-gold/70">· saved {relativeTime(savedAt)}</span>
-            ) : null}
-          </div>
-        </div>
-
-      </div>
-      <div className="relative flex items-center gap-2">
+    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/80 px-4 py-3 backdrop-blur sm:px-6">
+      <div className="min-w-0 break-words font-serif text-lg leading-tight text-foreground">{campaign.title}</div>
+      <div className="relative flex flex-wrap items-center gap-2">
         <div className="relative">
           <button
             onClick={() => setPaceOpen((o) => !o)}
@@ -130,7 +102,7 @@ export function CampaignHeader({
             Pace: <span className="text-gold">{currentPace.label}</span>
           </button>
           {paceOpen && (
-            <div className="absolute right-0 top-full z-20 mt-2 w-80 rounded border border-border bg-popover p-2 shadow-gold">
+            <div className="absolute left-0 top-full z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded border border-border bg-popover p-2 shadow-gold">
               {PACE_OPTIONS.map((p) => (
                 <button
                   key={p.id}
@@ -162,7 +134,7 @@ export function CampaignHeader({
         </button>
 
         {open && (
-          <div className="absolute right-0 top-full z-20 mt-2 w-96 rounded border border-border bg-popover p-2 shadow-gold">
+          <div className="absolute left-0 top-full z-20 mt-2 max-h-[65vh] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto rounded border border-border bg-popover p-2 shadow-gold">
             {allCampaigns.length === 0 && (
               <div className="p-3 text-sm text-muted-foreground">No chronicles yet.</div>
             )}
@@ -266,7 +238,7 @@ export function CampaignHeader({
 
         {(notice || saveError) && (
           <div
-            className={`absolute right-0 top-full z-30 mt-2 w-96 rounded border px-3 py-2 text-xs ${
+            className={`absolute left-0 top-full z-30 mt-2 w-96 max-w-[calc(100vw-2rem)] rounded border px-3 py-2 text-xs ${
               saveError
                 ? "border-destructive/50 bg-destructive/10 text-destructive"
                 : "border-gold/40 bg-popover text-foreground"

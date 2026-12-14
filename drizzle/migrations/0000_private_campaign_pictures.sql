@@ -1,0 +1,3 @@
+CREATE POLICY "Owners upload campaign pictures" ON storage.objects FOR INSERT TO authenticated WITH CHECK (bucket_id = 'campaign-pictures' AND (storage.foldername(name))[1] = (select auth.uid())::text);
+CREATE POLICY "Owners read campaign pictures" ON storage.objects FOR SELECT TO authenticated USING (bucket_id = 'campaign-pictures' AND (storage.foldername(name))[1] = (select auth.uid())::text);
+CREATE POLICY "Owners delete campaign pictures" ON storage.objects FOR DELETE TO authenticated USING (bucket_id = 'campaign-pictures' AND (storage.foldername(name))[1] = (select auth.uid())::text);

@@ -1,8 +1,12 @@
 import { memo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { PictureUpload } from "@/components/PictureUpload";
+import { PictureAttachment } from "@/components/PictureAttachment";
+import type { Picture } from "@/lib/types";
 
 interface Props {
   loading: boolean;
-  onSend: (text: string) => void;
+  onSend: (text: string, pictures: Picture[]) => void;
 }
 
 /**
@@ -11,12 +15,15 @@ interface Props {
  */
 export const ActionComposer = memo(function ActionComposer({ loading, onSend }: Props) {
   const [input, setInput] = useState("");
+  const [pictures, setPictures] = useState<Picture[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   const submit = () => {
     const text = input.trim();
-    if (!text || loading) return;
+    if ((!text && pictures.length === 0) || loading || uploading) return;
     setInput("");
-    onSend(text);
+    setPictures([]);
+    onSend(text, pictures);
   };
 
   return (
@@ -27,7 +34,11 @@ export const ActionComposer = memo(function ActionComposer({ loading, onSend }: 
       }}
       className="border-t border-border bg-card/60 p-4"
     >
-      <div className="mx-auto flex max-w-3xl gap-3">
+      <div className="mx-auto mb-2 flex max-w-3xl flex-wrap gap-2">
+        {pictures.map((picture) => <PictureAttachment key={picture.path} picture={picture} onRemove={() => setPictures((items) => items.filter((item) => item.path !== picture.path))} />)}
+      </div>
+      <div className="mx-auto flex max-w-3xl items-end gap-2">
+        <PictureUpload disabled={loading} onBusyChange={setUploading} onUploaded={(picture) => setPictures((items) => [...items, picture])} />
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
@@ -40,15 +51,15 @@ export const ActionComposer = memo(function ActionComposer({ loading, onSend }: 
           placeholder="Describe your action…"
           rows={2}
           disabled={loading}
-          className="flex-1 resize-none rounded border border-border bg-input px-4 py-3 font-serif text-base text-foreground placeholder:text-muted-foreground/60 focus:border-gold focus:outline-none disabled:opacity-50"
+          className="min-w-0 flex-1 resize-none rounded border border-border bg-input px-4 py-3 font-serif text-base text-foreground placeholder:text-muted-foreground/60 focus:border-gold focus:outline-none disabled:opacity-50"
         />
-        <button
+        <Button
           type="submit"
-          disabled={loading || !input.trim()}
+          disabled={loading || uploading || (!input.trim() && pictures.length === 0)}
           className="rounded bg-gradient-gold px-6 font-serif text-base font-medium tracking-wide text-ink shadow-gold transition-transform hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
         >
           Act
-        </button>
+        </Button>
       </div>
       <div className="mx-auto mt-2 max-w-3xl text-center text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
         Enter to act · Shift+Enter for a new line

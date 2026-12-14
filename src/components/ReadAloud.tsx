@@ -29,5 +29,5 @@ export function ReadAloud({ text }: { text: string }) {
     setSpeaking(true);
     window.speechSynthesis.speak(utterance);
   };
-  return <div><Button type="button" variant="outline" size="icon" className="border-gold/40 text-gold" onClick={play} aria-label={speaking ? "Stop reading" : "Read aloud in a female voice"} title={speaking ? "Stop reading" : "Read aloud in a female voice"}>{speaking ? <Square /> : <Volume2 />}</Button>{error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}</div>;
+  return <div><Button type="button" variant="outline" size="icon" className="border-gold/40 text-primary" onClick={play} aria-label={speaking ? "Stop reading" : "Read aloud in a female voice"} title={speaking ? "Stop reading" : "Read aloud in a female voice"}>{speaking ? <Square /> : <Volume2 />}</Button>{error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}</div>;
 }

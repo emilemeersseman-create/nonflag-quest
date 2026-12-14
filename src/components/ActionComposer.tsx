@@ -34,8 +34,8 @@ export const ActionComposer = memo(function ActionComposer({ loading, onSend }: 
       }}
       className="border-t border-border bg-card/60 p-4"
     >
-      <div className="mx-auto mb-2 flex max-w-3xl flex-wrap gap-2">
-        {pictures.map((picture) => <PictureAttachment key={picture.path} picture={picture} onRemove={() => setPictures((items) => items.filter((item) => item.path !== picture.path))} />)}
+      <div className="mx-auto mb-2 flex max-h-32 max-w-3xl gap-2 overflow-x-auto">
+        {pictures.map((picture) => <div key={picture.path} className="shrink-0"><PictureAttachment compact picture={picture} onRemove={() => setPictures((items) => items.filter((item) => item.path !== picture.path))} /></div>)}
       </div>
       <div className="mx-auto flex max-w-3xl items-end gap-2">
         <PictureUpload disabled={loading} onBusyChange={setUploading} onUploaded={(picture) => setPictures((items) => [...items, picture])} />

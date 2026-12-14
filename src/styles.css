@@ -34,6 +34,9 @@
   --color-gold-soft: var(--gold-soft);
   --color-parchment: var(--parchment);
   --color-ink: var(--ink);
+  --color-google-background: var(--google-background);
+  --color-google-foreground: var(--google-foreground);
+  --color-google-border: var(--google-border);
 
   --font-serif: "Cormorant Garamond", "Times New Roman", serif;
   --font-sans: "Inter", system-ui, sans-serif;
@@ -42,6 +45,9 @@
 
 :root {
   --radius: 0.25rem;
+  --google-background: #131314;
+  --google-foreground: #e3e3e3;
+  --google-border: #8e918f;
 
   /* Noir & Gold */
   --background: oklch(0.14 0.005 60);

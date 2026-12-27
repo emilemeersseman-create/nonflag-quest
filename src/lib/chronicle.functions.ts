@@ -1,6 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { getNarrationFailure } from "./turn";
 
 const ledgerEntrySchema = z.object({
   label: z.string(),
@@ -118,47 +117,37 @@ Use markdown. **Bold** names and ledger labels, *italics* for inner thought.`;
 export const playTurn = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => turnInputSchema.parse(d))
   .handler(async ({ data }) => {
-    const { streamChatCompletion, GatewayError, PaymentRequiredError, RateLimitError } =
-      await import("@lovable.dev/ai-gateway");
+    const key = process.env.LOVABLE_API_KEY;
+    if (!key) throw new Error("LOVABLE_API_KEY not configured");
 
     const messages = [
-      { role: "system" as const, content: systemPrompt(data.setup, data.summary, data.world) },
+      { role: "system", content: systemPrompt(data.setup, data.summary, data.world) },
       ...data.recentMessages,
-      { role: "user" as const, content: data.userMessage },
+      { role: "user", content: data.userMessage },
     ];
 
+    const res = await fetch(GATEWAY_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model: MODEL, messages, stream: false }),
+    });
+
+    if (res.status === 429) throw new Error("RATE_LIMIT");
+    if (res.status === 402) throw new Error("PAYMENT_REQUIRED");
+    if (!res.ok) throw new Error(`AI gateway error: ${res.status}`);
+
+    const raw = await res.text();
+    let json: any;
     try {
-      const stream = await streamChatCompletion({ model: MODEL, messages });
-      let narration = "";
-      let refusal = "";
-      let finishReason: string | null = null;
-
-      for await (const event of stream) {
-        if (!("choices" in event)) continue;
-        for (const choice of event.choices) {
-          narration += choice.delta.content ?? "";
-          refusal += choice.delta.refusal ?? "";
-          if (choice.finish_reason) finishReason = choice.finish_reason;
-        }
-      }
-
-      const failure = getNarrationFailure(finishReason, narration, refusal);
-      if (failure) throw new Error(failure);
-      return { narration };
-    } catch (error) {
-      if (error instanceof RateLimitError) throw new Error("RATE_LIMIT");
-      if (error instanceof PaymentRequiredError) throw new Error("PAYMENT_REQUIRED");
-      if (error instanceof GatewayError) {
-        console.error("Chronicler AI request failed", {
-          code: error.code,
-          httpStatus: error.httpStatus,
-          outcome: error.outcome,
-          ids: error.ids,
-        });
-        throw new Error("CHRONICLER_UNAVAILABLE");
-      }
-      throw error;
+      json = JSON.parse(raw);
+    } catch {
+      throw new Error("STALE_BUILD");
     }
+    const narration: string = json.choices?.[0]?.message?.content ?? "";
+    if (!narration.trim() || /FORCE_RELOAD|^\s*<(!doctype|html)/i.test(narration)) {
+      throw new Error("STALE_BUILD");
+    }
+    return { narration };
   });
 
 const worldUpdateTool = {

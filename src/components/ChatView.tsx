@@ -7,7 +7,6 @@ import { ActionComposer } from "@/components/ActionComposer";
 import { streamImage } from "@/lib/streamImage";
 import type { Campaign, ChatMessage, Picture } from "@/lib/types";
 import { PictureAttachment } from "@/components/PictureAttachment";
-import { appendPendingAction } from "@/lib/turn";
 
 const KEEP_RECENT = 12; // verbatim recent messages sent to AI
 const COMPRESS_TRIGGER = 20; // when uncompressed messages exceed this, compress
@@ -48,9 +47,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
         pictures,
       };
 
-      let working: Campaign = isOpener
-        ? base
-        : { ...base, messages: appendPendingAction(base.messages, userMsg) };
+      let working: Campaign = isOpener ? base : { ...base, messages: [...base.messages, userMsg] };
 
       if (!isOpener) {
         storage.save(working);
@@ -131,19 +128,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
           setError("You're sending turns too quickly. Wait a moment and try again.");
         else if (msg.includes("PAYMENT_REQUIRED"))
           setError("AI credits exhausted. Add credits in Settings → Workspace → Usage.");
-        else if (msg.includes("CONTENT_FILTER"))
-          setError(
-            "The Chronicler couldn't continue that action because the AI's safety filter stopped it. Rephrase the action or take the scene in a different direction.",
-          );
-        else if (msg.includes("EMPTY_RESPONSE"))
-          setError(
-            "The Chronicler returned an empty response. Your action is still here; send it again.",
-          );
-        else if (msg.includes("CHRONICLER_UNAVAILABLE"))
-          setError(
-            "The Chronicler couldn't answer just now. Your action is still here; try sending it again.",
-          );
-        else if (msg.includes("STALE_BUILD") || msg.includes("Unexpected token"))
+        else if (msg.includes("STALE_BUILD") || msg.includes("Unexpected token") || msg.includes("JSON"))
           setError(
             "The app was updated in the background, so that turn didn't reach the Chronicler. Reload the page, then send it again — your chronicle is safe.",
           );

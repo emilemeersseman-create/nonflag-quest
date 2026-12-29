@@ -13,6 +13,7 @@ import {
 import { GATEWAY_URL, STORY_MODEL, logUsage, withLowEffort, withTurnNotes } from "./gateway";
 import { openBoxesRule, pastSection, withOpenBoxes } from "./setup-text";
 import { forget } from "./edits";
+import { namingNote } from "./names";
 import { playerWord, splitAnswer, withOocReminder } from "./ooc";
 import { FEELINGS_RULE, NATURE_FIELD, REACTION_REMINDER, REACTION_RULES, STANDING_FIELD } from "./reactions";
 import { PRESENT_FORMAT, WITNESS_RULES, sceneFor } from "./witnesses";
@@ -225,6 +226,7 @@ function turnNotes(data: z.infer<typeof turnInputSchema>): string {
     `CHARACTERS:\n${sceneCharacters(world.characters, data.recentMessages, data.userMessage, scene && [...scene.present, ...scene.named])}`,
     dealingsForStory(world.matters, world.leverage, scene),
     REACTION_REMINDER,
+    namingNote(),
     playerWord(data.rulings, data.corrections),
     "END YOUR REPLY as the format says, also where earlier replies here lack a part: the six-line ledger, the three suggestions, and the Present line.",
   ]

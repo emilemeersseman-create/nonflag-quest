@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { playTurn, compressAndUpdate } from "@/lib/chronicle.functions";
+import { COMPRESS_TRIGGER, KEEP_RECENT, unsummarizedMessages } from "@/lib/memory";
 import { storage } from "@/lib/storage";
 import { MessageList, type Illustration } from "@/components/MessageList";
 import { ActionComposer } from "@/components/ActionComposer";
 import { streamImage } from "@/lib/streamImage";
 import type { Campaign, ChatMessage, Picture } from "@/lib/types";
 import { PictureAttachment } from "@/components/PictureAttachment";
-
-const KEEP_RECENT = 12; // verbatim recent messages sent to AI
-const COMPRESS_TRIGGER = 20; // when uncompressed messages exceed this, compress
 
 interface Props {
   campaign: Campaign;
@@ -55,9 +53,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
       }
 
       try {
-        const tail = working.messages.slice(
-          Math.max(working.summarizedThrough + 1, working.messages.length - KEEP_RECENT),
-        );
+        const tail = unsummarizedMessages(working);
         const recent = isOpener
           ? []
           : tail.slice(0, -1).map((m) => ({ role: m.role, content: m.content }));

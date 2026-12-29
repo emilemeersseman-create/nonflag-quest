@@ -1,6 +1,8 @@
-import type { Campaign } from "./types";
+import type { Campaign, WorldState } from "./types";
 import { emptyWorld } from "./types";
+import { RECENT } from "./undo";
 import { readCharacters } from "./characters";
+import { readLeverage, readMatters } from "./dealings";
 import { createSaves } from "./saves";
 
 const KEY = "chronicle.campaigns.v1";
@@ -14,10 +16,21 @@ export interface ChronicleExport {
   campaigns: Campaign[];
 }
 
+/** A saved record made safe to use, also one from before some of its lists existed. */
+function readWorld(saved?: WorldState): WorldState {
+  const world = { ...emptyWorld(), ...(saved ?? {}) };
+  return {
+    ...world,
+    characters: readCharacters(world.characters),
+    matters: readMatters(world.matters),
+    leverage: readLeverage(world.leverage),
+  };
+}
+
 function normalize(c: Campaign): Campaign {
   if (!c.setup.pace) c.setup.pace = "grounded";
-  if (!c.world) c.world = emptyWorld();
-  c.world.characters = readCharacters(c.world.characters);
+  c.world = readWorld(c.world);
+  c.checkpoints = c.checkpoints?.map((k) => ({ ...k, world: readWorld(k.world) }));
   if (!Array.isArray(c.messages)) c.messages = [];
   if (typeof c.summarizedThrough !== "number") c.summarizedThrough = -1;
   if (typeof c.summary !== "string") c.summary = "";
@@ -39,7 +52,12 @@ const saves = createSaves(
   {
     // The backup is only for when the main copy is missing or corrupt.
     read: () => parse(localStorage.getItem(KEY)) ?? parse(localStorage.getItem(BACKUP_KEY)) ?? [],
-    write: (list) => localStorage.setItem(KEY, JSON.stringify(list)),
+    // This small storage has no room for the older records.
+    write: (list) =>
+      localStorage.setItem(
+        KEY,
+        JSON.stringify(list.map((c) => ({ ...c, checkpoints: c.checkpoints?.slice(-RECENT) }))),
+      ),
     spareKeys: [BACKUP_KEY],
   },
   normalize,

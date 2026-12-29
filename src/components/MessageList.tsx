@@ -2,6 +2,7 @@ import { memo } from "react";
 import ReactMarkdown from "react-markdown";
 import type { ChatMessage } from "@/lib/types";
 import { PictureAttachment } from "@/components/PictureAttachment";
+import { BranchButton, type Branching } from "@/components/BranchButton";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Button } from "@/components/ui/button";
 import { stripLedger } from "@/lib/speech";
@@ -38,11 +39,13 @@ const MessageItem = memo(function MessageItem({
   isLatestAssistant,
   illustration,
   onIllustrate,
+  branching,
 }: {
   message: ChatMessage;
   isLatestAssistant: boolean;
   illustration?: Illustration;
   onIllustrate?: (message: ChatMessage) => void;
+  branching: Branching;
 }) {
   if (message.role !== "assistant") {
     return (
@@ -96,6 +99,7 @@ const MessageItem = memo(function MessageItem({
               : "Illustrate this scene"}
         </Button>
       )}
+        <BranchButton id={message.id} branching={branching} />
       </div>
     </article>
   );
@@ -105,10 +109,12 @@ export const MessageList = memo(function MessageList({
   messages,
   illustrations,
   onIllustrate,
+  branching,
 }: {
   messages: ChatMessage[];
   illustrations?: Record<string, Illustration>;
   onIllustrate?: (message: ChatMessage) => void;
+  branching: Branching;
 }) {
   const visible = messages.filter((m) => !/FORCE_RELOAD|<!doctype html|<html/i.test(m.content));
   const lastAssistantId = [...visible].reverse().find((m) => m.role === "assistant")?.id;
@@ -121,6 +127,7 @@ export const MessageList = memo(function MessageList({
           isLatestAssistant={m.id === lastAssistantId}
           illustration={illustrations?.[m.id]}
           onIllustrate={m.role === "assistant" ? onIllustrate : undefined}
+          branching={branching}
         />
       ))}
     </>

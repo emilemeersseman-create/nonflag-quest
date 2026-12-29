@@ -9,3 +9,6 @@
 - The player outranks everything: "(OOC: ...)" notes and story notes from Ask become rulings (`src/lib/ooc.ts`) that every AI call receives. Never drop them.
 - Any change to the record must keep undo working: call `withCheckpoint` before folding messages in (`src/lib/undo.ts`).
 - Pictures are painted only when the player asks, through `src/lib/painter.ts`.
+- Open matters, secrets and favours (`src/lib/dealings.ts`) are kept by the existing bookkeeper call, as changes by id. Entries that ended stay in the app and are never sent to the AI. Never spend a separate AI call on them.
+- "What if" paths are separate campaigns made by `src/lib/branches.ts` without an AI call. They must never contain anything from after the message they start from.
+- Who knows what (`src/lib/witnesses.ts`): every reply ends with a "Present:" line that the app cuts out and saves on the message. The storyteller only gets a secret when someone in the scene knows it. Private things belong only in the secrets list, never in key facts, cards or the summary.

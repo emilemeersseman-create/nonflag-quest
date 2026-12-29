@@ -3,6 +3,7 @@ import type { Campaign, Pace } from "@/lib/types";
 import { PACE_OPTIONS } from "@/lib/types";
 import { BackupMenu } from "@/components/BackupMenu";
 import { NarratorMenu } from "@/components/NarratorMenu";
+import { asTree } from "@/lib/branches";
 import { storage, downloadExport, safeFilename } from "@/lib/storage";
 
 interface Props {
@@ -148,9 +149,10 @@ export function CampaignHeader({
               <div className="p-3 text-sm text-muted-foreground">No chronicles yet.</div>
             )}
 
-            {allCampaigns.map((c) => (
+            {asTree(allCampaigns).map(({ campaign: c, depth }) => (
               <div
                 key={c.id}
+                style={{ paddingLeft: `${0.5 + depth}rem` }}
                 className={`flex items-center gap-2 rounded px-2 py-2 transition-colors hover:bg-secondary ${
                   c.id === campaign.id ? "bg-secondary/60" : ""
                 }`}
@@ -163,9 +165,9 @@ export function CampaignHeader({
                   }}
                   className="flex-1 text-left"
                 >
-                  <div className="font-serif text-base text-foreground">{c.title}</div>
+                  <div className="font-serif text-base text-foreground">{depth > 0 && <span className="text-gold-soft">↳ </span>}{c.title}</div>
                   <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-                    {c.setup.era} · {c.messages.length} turns
+                    {c.setup.era} · {c.messages.length} turns{c.branch && ` · split off after ${c.branch.at}`}
                   </div>
                 </button>
                 {confirmId === c.id ? (

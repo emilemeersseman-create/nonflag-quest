@@ -2,16 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { playTurn, compressAndUpdate, describePicture, fillCharacters, paintScene } from "@/lib/chronicle.functions";
 import { COMPRESS_TRIGGER, KEEP_RECENT, nextCardBatch, unsummarizedMessages } from "@/lib/memory";
+import { branch, branchTitle, rereadCost } from "@/lib/branches";
 import { correctionsSince } from "@/lib/edits";
 import { sceneForPainter } from "@/lib/illustration";
 import { withOocRulings } from "@/lib/ooc";
 import { lastActionIndex, undoLastAction, withCheckpoint, withoutLastReply } from "@/lib/undo";
 import { contentForAI, earlierPictureNotes, picturesToDescribe } from "@/lib/picture-notes";
 import { pictureForAI } from "@/lib/pictures";
+import { presentNow, splitPresent, withWitnesses } from "@/lib/witnesses";
 import { storage } from "@/lib/storage";
 import { splitSuggestions } from "@/lib/suggestions";
 import { narrator } from "@/lib/narrator";
 import { MessageList, type Illustration } from "@/components/MessageList";
+import type { Branching } from "@/components/BranchButton";
 import { TurnActions } from "@/components/TurnActions";
 import { ActionComposer, type RestoredAction } from "@/components/ActionComposer";
 import { Button } from "@/components/ui/button";
@@ -24,6 +27,11 @@ interface Props {
   /** True while the Chronicler is writing for this campaign, even if the player left and came back. */
   busy: boolean;
   onBusy: (busy: boolean) => void;
+  /** Open a "what if" path that was just made. */
+  onBranch: (c: Campaign) => void;
+  /** Words from the panel to put in the text box. */
+  offered: string | null;
+  onOfferTaken: () => void;
 }
 
 const OPENING =
@@ -45,7 +53,7 @@ function withDescriptions(c: Campaign, described: Map<string, string>): Campaign
   };
 }
 
-export function ChatView({ campaign, onUpdate, busy: loading, onBusy }: Props) {
+export function ChatView({ campaign, onUpdate, busy: loading, onBusy, onBranch, offered, onOfferTaken }: Props) {
   const [fillingCards, setFillingCards] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [restored, setRestored] = useState<RestoredAction | null>(null);
@@ -109,7 +117,7 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy }: Props) {
           setup: next.setup,
           characters: next.world.characters,
           relationships: next.world.relationships,
-          messages: batch.messages.map((m) => ({ role: m.role, content: contentForAI(m) })),
+          messages: batch.messages.map((m) => ({ role: m.role, content: withWitnesses(contentForAI(m), m) })),
         },
       });
       next = persist({ ...next, world: { ...next.world, ...people }, charactersThrough: batch.through });
@@ -146,7 +154,8 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy }: Props) {
           setup: working.setup,
           summary: working.summary,
           world: working.world,
-          recentMessages: tail.slice(0, -1).map((m) => ({ role: m.role, content: contentForAI(m) })),
+          recentMessages: tail.slice(0, -1).map((m) => ({ role: m.role, content: withWitnesses(splitSuggestions(contentForAI(m)).story, m) })),
+          present: presentNow(working.messages),
           userMessage: isOpener ? OPENING : contentForAI(tail[tail.length - 1]),
           images: seen.images,
           pictureNotes: earlierPictureNotes(working.messages, firstSent, working.setup.pictures),
@@ -158,7 +167,7 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy }: Props) {
       const aiMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: "assistant",
-        content: narration,
+        ...splitPresent(narration),
         ts: Date.now(),
       };
 
@@ -182,7 +191,7 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy }: Props) {
                 // Suggestions never happened, so they stay out of the record.
                 messagesToCompress: slice.map((m) => ({
                   role: m.role,
-                  content: splitSuggestions(contentForAI(m)).story,
+                  content: withWitnesses(splitSuggestions(contentForAI(m)).story, m),
                 })),
                 rulings: (working.rulings ?? []).map((r) => r.text),
                 corrections: correctionsSince(working, working.summarizedThrough + 1),
@@ -301,6 +310,30 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const openBranch = useRef(onBranch);
+  openBranch.current = onBranch;
+  const branching = useMemo<Branching>(
+    () => ({
+      preview: (id) => {
+        const now = campaignRef.current;
+        const length = now.messages.findIndex((m) => m.id === id) + 1;
+        return { title: branchTitle(now, storage.list()), extraTurns: rereadCost(now, length) };
+      },
+      create: (id, title) => {
+        const next = branch(storage.get(campaignRef.current.id) ?? campaignRef.current, id, title);
+        if (next) openBranch.current(storage.save(next));
+      },
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    if (!offered) return;
+    setRestored({ id: crypto.randomUUID(), text: offered, pictures: [] });
+    onOfferTaken();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offered]);
+
   // Only the newest reply offers suggestions, and only until the player answers it.
   const latest = campaign.messages.at(-1);
   const latestReply = latest?.role === "assistant" ? latest.content : "";
@@ -321,6 +354,7 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy }: Props) {
             messages={campaign.messages}
             illustrations={illustrations}
             onIllustrate={handleIllustrate}
+            branching={branching}
           />
 
 

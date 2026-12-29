@@ -1,6 +1,7 @@
 import { memo } from "react";
 import ReactMarkdown from "react-markdown";
 import type { ChatMessage } from "@/lib/types";
+import { BigPicture } from "@/components/BigPicture";
 import { PictureAttachment } from "@/components/PictureAttachment";
 import { BranchButton, type Branching } from "@/components/BranchButton";
 import { PaintedWith } from "@/components/PaintedWith";
@@ -46,7 +47,7 @@ const MessageItem = memo(function MessageItem({
       <ReactMarkdown>{splitStatus(message.content).story}</ReactMarkdown>
 
       {illustration?.image && (
-        <img
+        <BigPicture
           src={illustration.image}
           alt="Illustration of the current scene"
           className="mt-4 block w-full max-w-3xl rounded border border-gold/30"

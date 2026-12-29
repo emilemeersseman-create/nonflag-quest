@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { BigPicture } from "@/components/BigPicture";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { X } from "lucide-react";
@@ -25,7 +26,7 @@ export function PictureAttachment({ picture, onRemove, compact = false }: { pict
   }, [picture.path]);
   return (
     <figure className={`relative my-2 overflow-hidden rounded border border-gold/30 ${compact ? "w-24" : "max-w-sm"}`}>
-      {url ? <a href={url} target="_blank" rel="noreferrer" aria-label={`Open ${picture.name}`}><img src={url} alt={picture.name} className={compact ? "h-24 w-24 object-cover" : "max-h-72 w-full object-contain"} /></a>
+      {url ? <BigPicture src={url} alt={picture.name} className="block w-full"><img src={url} alt={picture.name} className={compact ? "h-24 w-24 object-cover" : "max-h-72 w-full object-contain"} /></BigPicture>
         : <div className="p-4 text-xs text-muted-foreground">{error ? "Sign in with the picture owner's account to view this picture." : "Loading picture…"}</div>}
       {onRemove && <Button type="button" variant="outline" size="icon" onClick={onRemove} aria-label={`Remove ${picture.name}`} title="Remove picture" className="absolute right-1 top-1"><X /></Button>}
     </figure>

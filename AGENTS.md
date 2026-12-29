@@ -14,3 +14,4 @@
 - Open matters, secrets and favours (`src/lib/dealings.ts`) are kept by the existing bookkeeper call, as changes by id. Entries that ended stay in the app and are never sent to the AI. Never spend a separate AI call on them.
 - "What if" paths are separate campaigns made by `src/lib/branches.ts` without an AI call. They must never contain anything from after the message they start from.
 - Who knows what (`src/lib/witnesses.ts`): every reply ends with a "Present:" line that the app cuts out and saves on the message. The storyteller only gets a secret when someone in the scene knows it. Private things belong only in the secrets list, never in key facts, cards or the summary.
+- How people feel about the player and react (`src/lib/reactions.ts`): the rules for the storyteller and the bookkeeper live there, and each card's `nature` says who someone is. Keep them when changing prompts, or everyone drifts back to liking the player. Never spend a separate AI call on them.

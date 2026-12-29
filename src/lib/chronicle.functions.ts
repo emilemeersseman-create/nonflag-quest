@@ -14,6 +14,7 @@ import { GATEWAY_URL, STORY_MODEL, logUsage, withLowEffort, withTurnNotes } from
 import { openBoxesRule, pastSection, withOpenBoxes } from "./setup-text";
 import { forget } from "./edits";
 import { playerWord, splitAnswer, withOocReminder } from "./ooc";
+import { FEELINGS_RULE, NATURE_FIELD, REACTION_REMINDER, REACTION_RULES, STANDING_FIELD } from "./reactions";
 import { PRESENT_FORMAT, WITNESS_RULES, sceneFor } from "./witnesses";
 import { paint } from "./painter";
 
@@ -28,6 +29,7 @@ const characterSchema = z.object({
   aliases: z.array(z.string()),
   who: z.string(),
   look: z.string(),
+  nature: z.string().optional(),
   wants: z.string(),
   standing: z.string(),
   history: z.array(z.string()),
@@ -185,8 +187,10 @@ ${PRESENT_FORMAT}
 Use markdown. **Bold** names and ledger labels, *italics* for inner thought.
 
 CHARACTERS:
-Each card is what is true about that person. Keep their look, way of speaking, wants and shared history consistent with it. People act only on what they could know: a secret on one card is unknown to others, and the player may not know it either, so never state it outright.
+Each card is what is true about that person. Keep their look, way of speaking, nature, wants and shared history consistent with it. People act only on what they could know: a secret on one card is unknown to others, and the player may not know it either, so never state it outright.
 The cards of the people in the current scene come with the newest message.
+
+${REACTION_RULES}
 
 ${WITNESS_RULES}
 
@@ -220,6 +224,7 @@ function turnNotes(data: z.infer<typeof turnInputSchema>): string {
   return [
     `CHARACTERS:\n${sceneCharacters(world.characters, data.recentMessages, data.userMessage, scene && [...scene.present, ...scene.named])}`,
     dealingsForStory(world.matters, world.leverage, scene),
+    REACTION_REMINDER,
     playerWord(data.rulings, data.corrections),
     "END YOUR REPLY as the format says, also where earlier replies here lack a part: the six-line ledger, the three suggestions, and the Present line.",
   ]
@@ -278,7 +283,7 @@ export const playTurn = createServerFn({ method: "POST" })
 const characterUpdates = {
   type: "array",
   description:
-    "Changes to character cards: ONLY people who are new or about whom something changed in this transcript. Leave out everyone else, and leave out every field that did not change. Never make a card for the character the player currently plays.",
+    "Changes to character cards: ONLY people who are new, about whom something changed, or who appear in this transcript and have no nature on their card yet. Leave out everyone else, and leave out every field that did not change. Never make a card for the character the player currently plays.",
   items: {
     type: "object",
     properties: {
@@ -291,8 +296,9 @@ const characterUpdates = {
       aliases: { type: "array", items: { type: "string" }, description: "New nicknames or titles the story uses for them" },
       who: { type: "string", description: "Role or occupation and place in the story, one short sentence" },
       look: { type: "string", description: "Appearance, manner and way of speaking, one or two short sentences" },
+      nature: { type: "string", description: NATURE_FIELD },
       wants: { type: "string", description: "What they are after now" },
-      standing: { type: "string", description: "How they feel about the player now, a few words" },
+      standing: { type: "string", description: STANDING_FIELD },
       history: {
         type: "array",
         items: { type: "string" },
@@ -473,6 +479,7 @@ export const fillCharacters = createServerFn({ method: "POST" })
           {
             role: "system",
             content: `You keep the character cards of a long roleplay campaign. Read this part of the story, which follows what the cards already say, and call update_characters once. Cover every named character who matters or could return, and skip passers-by. Never invent anything.
+${FEELINGS_RULE}
 
 The player's character at the start: ${data.setup.persona}
 Era: ${data.setup.era}. Setting: ${data.setup.setting}`,
@@ -542,6 +549,7 @@ Rules:
 - Characters, matters, leverage, relationships and key facts are stored by the app. Return ONLY what is new or changed; never repeat what is already recorded.
 - Make or update a card for every named character who matters or could return. Record what makes them recognisable, and every promise, debt and turning point between them and the player.
 - Add to newKeyFacts anything the Chronicler must never forget (vendettas, lasting truths).
+${FEELINGS_RULE}
 - "(OOC: ...)" in a player message is an instruction from outside the story, never an event. Do not record it as something that happened; make the record match it.
 - The player's rulings and corrections outrank the transcript, the current state and the previous summary. Where they differ, record the player's version, and leave out of the new summary what a ruling removed from the story.
 ${dealingsRules(data.world.matters, data.world.leverage, data.setup.past ? "" : data.previousSummary)}

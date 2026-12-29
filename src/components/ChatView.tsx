@@ -304,8 +304,10 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
       setIllustrations((all) => ({ ...all, [message.id]: { ...all[message.id], ...illustration } }));
     show({ loading: true, error: undefined });
     try {
-      const scene = sceneForPainter(campaignRef.current, message.content);
-      show({ ...(await runPaint({ data: { scene, faces: facesForPainter(campaignRef.current, message.content) } })), loading: false });
+      const faces = facesForPainter(campaignRef.current, message);
+      const scene = sceneForPainter(campaignRef.current, message.content, faces);
+      const painting = await runPaint({ data: { scene, faces } });
+      show({ ...painting, faces: faces.map((f) => f.name), loading: false });
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       show({

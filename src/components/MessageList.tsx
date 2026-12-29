@@ -3,6 +3,7 @@ import ReactMarkdown from "react-markdown";
 import type { ChatMessage } from "@/lib/types";
 import { PictureAttachment } from "@/components/PictureAttachment";
 import { BranchButton, type Branching } from "@/components/BranchButton";
+import { PaintedWith } from "@/components/PaintedWith";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Button } from "@/components/ui/button";
 import { splitStatus } from "@/lib/status";
@@ -11,6 +12,8 @@ export interface Illustration {
   image?: string;
   /** Painted by the second model, after the first declined. */
   second?: boolean;
+  /** Whose portraits the painter was given. */
+  faces?: string[];
   loading: boolean;
   error?: string;
 }
@@ -47,6 +50,7 @@ const MessageItem = memo(function MessageItem({
           className="mt-4 block w-full max-w-3xl rounded border border-gold/30"
         />
       )}
+      {illustration?.image && <PaintedWith names={illustration.faces} />}
       {illustration?.second && (
         <p className="mt-2 text-xs text-muted-foreground">
           The first image model could not paint this scene, so a second one did. That costs about as much as four turns.

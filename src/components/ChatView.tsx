@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { playTurn, compressAndUpdate, describePicture, fillCharacters } from "@/lib/chronicle.functions";
 import { COMPRESS_TRIGGER, KEEP_RECENT, nextCardBatch, unsummarizedMessages } from "@/lib/memory";
 import { contentForAI, earlierPictureNotes, picturesToDescribe } from "@/lib/picture-notes";
 import { pictureForAI } from "@/lib/pictures";
 import { storage } from "@/lib/storage";
+import { splitSuggestions } from "@/lib/suggestions";
 import { narrator } from "@/lib/narrator";
 import { MessageList, type Illustration } from "@/components/MessageList";
 import { ActionComposer } from "@/components/ActionComposer";
@@ -177,7 +178,11 @@ export function ChatView({ campaign, onUpdate }: Props) {
                   setup: working.setup,
                   previousSummary: working.summary,
                   world: working.world,
-                  messagesToCompress: slice.map((m) => ({ role: m.role, content: contentForAI(m) })),
+                  // Suggestions never happened, so they stay out of the record.
+                  messagesToCompress: slice.map((m) => ({
+                    role: m.role,
+                    content: splitSuggestions(contentForAI(m)).story,
+                  })),
                 },
               });
               working = {
@@ -246,7 +251,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
       await streamImage(
         "/api/generate-scene-image",
         {
-          scene: message.content,
+          scene: splitSuggestions(message.content).story,
         },
         (url, isFinal) => {
           setIllustrations((prev) => ({
@@ -272,6 +277,11 @@ export function ChatView({ campaign, onUpdate }: Props) {
       }));
     }
   }, []);
+
+  // Only the newest reply offers suggestions, and only until the player answers it.
+  const latest = campaign.messages.at(-1);
+  const latestReply = latest?.role === "assistant" ? latest.content : "";
+  const suggestions = useMemo(() => splitSuggestions(latestReply).suggestions, [latestReply]);
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
@@ -304,7 +314,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
         </div>
       </div>
 
-      <ActionComposer loading={loading} onSend={handleSend} />
+      <ActionComposer loading={loading} suggestions={suggestions} onSend={handleSend} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { PictureAttachment } from "@/components/PictureAttachment";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Button } from "@/components/ui/button";
 import { stripLedger } from "@/lib/speech";
+import { splitSuggestions } from "@/lib/suggestions";
 
 const LEDGER_LABELS = ["Location", "Time", "Funds", "Stress", "Inventory", "Reputation"];
 
@@ -52,10 +53,11 @@ const MessageItem = memo(function MessageItem({
       </div>
     );
   }
+  const { story } = splitSuggestions(message.content);
   return (
     <article className="prose-chronicle">
       <ReactMarkdown>
-        {isLatestAssistant ? formatLedger(message.content) : stripLedger(message.content)}
+        {isLatestAssistant ? formatLedger(story) : stripLedger(story)}
       </ReactMarkdown>
 
       {illustration?.url && (

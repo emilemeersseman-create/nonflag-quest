@@ -1,11 +1,14 @@
-import { memo, useState } from "react";
+import { memo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PictureUpload } from "@/components/PictureUpload";
 import { PictureAttachment } from "@/components/PictureAttachment";
+import { SuggestedActions } from "@/components/SuggestedActions";
+import { withSuggestion } from "@/lib/suggestions";
 import type { Picture } from "@/lib/types";
 
 interface Props {
   loading: boolean;
+  suggestions: string[];
   onSend: (text: string, pictures: Picture[]) => void;
 }
 
@@ -13,10 +16,17 @@ interface Props {
  * Keeps the textarea's value in its own local state so typing never re-renders
  * the (potentially very long) chronicle transcript.
  */
-export const ActionComposer = memo(function ActionComposer({ loading, onSend }: Props) {
+export const ActionComposer = memo(function ActionComposer({ loading, suggestions, onSend }: Props) {
   const [input, setInput] = useState("");
   const [pictures, setPictures] = useState<Picture[]>([]);
   const [uploading, setUploading] = useState(false);
+
+  const textRef = useRef<HTMLTextAreaElement>(null);
+
+  const pick = (text: string) => {
+    setInput((current) => withSuggestion(current, text, suggestions));
+    textRef.current?.focus();
+  };
 
   const submit = () => {
     const text = input.trim();
@@ -34,12 +44,14 @@ export const ActionComposer = memo(function ActionComposer({ loading, onSend }: 
       }}
       className="border-t border-border bg-card/60 p-4"
     >
+      <SuggestedActions suggestions={suggestions} disabled={loading} onPick={pick} />
       <div className="mx-auto mb-2 flex max-h-32 max-w-3xl gap-2 overflow-x-auto">
         {pictures.map((picture) => <div key={picture.path} className="shrink-0"><PictureAttachment compact picture={picture} onRemove={() => setPictures((items) => items.filter((item) => item.path !== picture.path))} /></div>)}
       </div>
       <div className="mx-auto flex max-w-3xl items-end gap-2">
         <PictureUpload disabled={loading} onBusyChange={setUploading} onUploaded={(picture) => setPictures((items) => [...items, picture])} />
         <textarea
+          ref={textRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {

@@ -12,8 +12,8 @@ export interface Illustration {
   image?: string;
   /** Painted by the second model, after the first declined. */
   second?: boolean;
-  /** A milder version, because both models declined the scene as written. */
-  milder?: boolean;
+  /** Which milder version it is (1 to 3), when both models declined the scene as written. */
+  milder?: number;
   /** Whose portraits the painter was given. */
   faces?: string[];
   loading: boolean;
@@ -53,9 +53,10 @@ const MessageItem = memo(function MessageItem({
         />
       )}
       {illustration?.image && <PaintedWith names={illustration.faces} />}
-      {illustration?.image && illustration.milder && (
+      {illustration?.image && !!illustration.milder && (
         <p className="mt-2 text-xs text-muted-foreground">
-          The image models declined this scene as it is written, so this is a milder version of it.
+          The image models declined this scene as it is written, so this is a milder version of it
+          (step {illustration.milder} of 3).
         </p>
       )}
       {illustration?.second && (

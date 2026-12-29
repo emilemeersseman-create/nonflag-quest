@@ -85,8 +85,8 @@ export function CampaignHeader({
 
 
   return (
-    <header className="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/80 px-4 py-3 backdrop-blur sm:px-6">
-      <div className="min-w-0 break-words font-serif text-lg leading-tight text-foreground">{campaign.title}</div>
+    <header className="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background px-4 py-2.5 sm:px-6">
+      <div className="min-w-0 break-words font-serif text-2xl leading-tight text-foreground">{campaign.title}</div>
       <div className="relative flex flex-wrap items-center gap-2">
         {(["memory", "ask"] as const).map((p) => (
           <button
@@ -94,8 +94,8 @@ export function CampaignHeader({
             onClick={() => onPanel(panel === p ? null : p)}
             aria-pressed={panel === p}
             title={p === "memory" ? "See and correct what the AI remembers" : "Ask a question outside the story"}
-            className={`rounded border px-3 py-1.5 text-xs uppercase tracking-[0.2em] hover:border-gold hover:text-gold ${
-              panel === p ? "border-gold text-gold" : "border-border text-muted-foreground"
+            className={`rounded border min-h-10 px-3.5 text-[13px] hover:border-gold hover:text-gold ${
+              panel === p ? "border-gold text-gold" : "border-border text-foreground"
             }`}
           >
             {p === "memory" ? "Memory" : "Ask"}
@@ -104,7 +104,7 @@ export function CampaignHeader({
         <div className="relative">
           <button
             onClick={() => setPaceOpen((o) => !o)}
-            className="rounded border border-border px-3 py-1.5 text-xs uppercase tracking-[0.2em] text-muted-foreground hover:border-gold hover:text-gold"
+            className="rounded border border-border min-h-10 px-3.5 text-[13px] text-foreground hover:border-gold hover:text-gold"
             title="Adjust how fast your fortune scales"
           >
             Pace: <span className="text-gold">{currentPace.label}</span>
@@ -132,13 +132,13 @@ export function CampaignHeader({
         <BackupMenu onLoaded={onImported} />
         <button
           onClick={() => setOpen((o) => !o)}
-          className="rounded border border-border px-3 py-1.5 text-xs uppercase tracking-[0.2em] text-muted-foreground hover:border-gold hover:text-gold"
+          className="rounded border border-border min-h-10 px-3.5 text-[13px] text-foreground hover:border-gold hover:text-gold"
         >
           Chronicles ({allCampaigns.length})
         </button>
         <button
           onClick={onNew}
-          className="rounded border border-gold/50 bg-gold/10 px-3 py-1.5 text-xs uppercase tracking-[0.2em] text-gold hover:bg-gold/20"
+          className="rounded border border-gold/50 bg-gold/10 min-h-10 px-3.5 text-[13px] text-gold hover:bg-gold/20"
         >
           + New
         </button>
@@ -166,7 +166,7 @@ export function CampaignHeader({
                   className="flex-1 text-left"
                 >
                   <div className="font-serif text-base text-foreground">{depth > 0 && <span className="text-gold-soft">↳ </span>}{c.title}</div>
-                  <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
+                  <div className="text-xs text-muted-foreground">
                     {c.setup.era && `${c.setup.era} · `}{c.messages.length} turns{c.branch && ` · split off after ${c.branch.at}`}
                   </div>
                 </button>
@@ -179,7 +179,7 @@ export function CampaignHeader({
                         setConfirmId(null);
                         setNotice(`"${c.title}" was deleted.`);
                       }}
-                      className="rounded border border-destructive bg-destructive/10 px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-destructive"
+                      className="rounded border border-destructive bg-destructive/10 px-2 py-1 text-xs text-destructive"
                     >
                       Confirm
                     </button>
@@ -188,7 +188,7 @@ export function CampaignHeader({
                         e.stopPropagation();
                         setConfirmId(null);
                       }}
-                      className="rounded border border-border px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-muted-foreground hover:text-foreground"
+                      className="rounded border border-border px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
                     >
                       Cancel
                     </button>
@@ -199,7 +199,7 @@ export function CampaignHeader({
                       e.stopPropagation();
                       setConfirmId(c.id);
                     }}
-                    className="rounded border border-border px-2 py-1 text-[10px] uppercase tracking-[0.2em] text-muted-foreground transition hover:border-destructive hover:text-destructive"
+                    className="rounded border border-border px-2 py-1 text-xs text-muted-foreground transition hover:border-destructive hover:text-destructive"
                     title="Delete chronicle"
                   >
                     Delete
@@ -210,7 +210,7 @@ export function CampaignHeader({
 
 
             <div className="mt-2 border-t border-border pt-2">
-              <div className="px-2 pb-1 text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
+              <div className="px-2 pb-1 text-xs text-muted-foreground">
                 Backup
               </div>
               <button

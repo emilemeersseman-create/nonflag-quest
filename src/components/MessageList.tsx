@@ -90,7 +90,7 @@ const MessageItem = memo(function MessageItem({
           disabled={illustration?.loading}
           title="Costs about as much as two turns"
           variant="outline"
-          className="rounded border border-gold/40 px-3 py-1.5 font-serif text-xs uppercase tracking-[0.2em] text-gold transition-colors hover:bg-gold/10 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded border border-gold/40 px-3.5 text-[13px] text-gold transition-colors hover:bg-gold/10 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {illustration?.loading
             ? "Painting the scene…"

@@ -84,7 +84,7 @@ export const ActionComposer = memo(function ActionComposer({ restored, loading, 
           placeholder="Describe your action, or paste a picture…"
           rows={2}
           disabled={loading}
-          className="min-w-0 flex-1 resize-none rounded border border-border bg-input px-4 py-3 font-serif text-base text-foreground placeholder:text-muted-foreground/60 focus:border-gold focus:outline-none disabled:opacity-50"
+          className="min-w-0 flex-1 resize-none rounded border border-border bg-input px-4 py-3 font-serif text-base text-foreground placeholder:text-muted-foreground focus:border-gold focus:outline-none disabled:opacity-50"
         />
         <Button
           type="submit"
@@ -94,7 +94,7 @@ export const ActionComposer = memo(function ActionComposer({ restored, loading, 
           Act
         </Button>
       </div>
-      <div className="mx-auto mt-2 max-w-3xl text-center text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
+      <div className="mx-auto mt-2 max-w-3xl text-center text-xs text-muted-foreground">
         Enter to act · Shift+Enter for a new line · (OOC: ...) to instruct the AI
       </div>
     </form>

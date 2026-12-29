@@ -141,6 +141,12 @@ export interface Checkpoint {
   world: WorldState;
 }
 
+/** Someone's face, as a small JPEG data URL. */
+export interface Portrait {
+  image: string;
+  from: "painted" | "uploaded";
+}
+
 export interface Campaign {
   id: string;
   title: string;
@@ -173,6 +179,8 @@ export interface Campaign {
   rulings?: Ruling[];
   corrections?: Correction[];
   asides?: Aside[];
+  /** Faces by the lower-case name of whom they show. Never sent to the AI. */
+  portraits?: Record<string, Portrait>;
   /** For a "what if" path: the campaign it was copied from, and how many messages they share. */
   branch?: { from: string; at: number };
   /** Oldest first. The older ones are spaced out. */

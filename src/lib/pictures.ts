@@ -39,3 +39,6 @@ export async function pictureForAI(picture: Picture): Promise<string> {
   if (error || !data) throw new Error("Picture could not be loaded.");
   return shrink(data);
 }
+
+/** An added picture, to use as someone's portrait. */
+export const loadForPortrait = pictureForAI;

@@ -17,6 +17,7 @@ import { splitSuggestions } from "@/lib/suggestions";
 import { narrator } from "@/lib/narrator";
 import { MessageList, type Illustration } from "@/components/MessageList";
 import type { Branching } from "@/components/BranchButton";
+import { SceneStrip } from "@/components/SceneStrip";
 import { TurnActions } from "@/components/TurnActions";
 import { ActionComposer, type RestoredAction } from "@/components/ActionComposer";
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,8 @@ import { PictureAttachment } from "@/components/PictureAttachment";
 interface Props {
   campaign: Campaign;
   onUpdate: (c: Campaign) => void;
+  /** Change something beside the story, starting from the newest saved version. */
+  onChange: (change: (c: Campaign) => Campaign) => void;
   /** True while the Chronicler is writing for this campaign, even if the player left and came back. */
   busy: boolean;
   onBusy: (busy: boolean) => void;
@@ -41,7 +44,7 @@ const MAX_IMAGES = 6;
 const PICTURE_MISSED =
   "The Chronicler could not fully read your picture, so it may be missing from this reply or from later ones. It will be tried again on your next action.";
 
-export function ChatView({ campaign, onUpdate, busy: loading, onBusy, onBranch, offered, onOfferTaken }: Props) {
+export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, onBranch, offered, onOfferTaken }: Props) {
   const [fillingCards, setFillingCards] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [restored, setRestored] = useState<RestoredAction | null>(null);
@@ -66,9 +69,17 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy, onBranch, 
   const campaignRef = useRef(campaign);
   campaignRef.current = campaign;
 
+  // A new reply is shown from its first line. While waiting for one, the newest action stays in view.
+  const lastIsReply = campaign.messages.at(-1)?.role === "assistant";
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [campaign.messages.length, loading]);
+    const view = scrollRef.current;
+    if (!view) return;
+    const reply = lastIsReply && !loading ? [...view.querySelectorAll("article")].at(-1) : undefined;
+    const top = reply
+      ? view.scrollTop + reply.getBoundingClientRect().top - view.getBoundingClientRect().top - 16
+      : view.scrollHeight;
+    view.scrollTo({ top, behavior: "smooth" });
+  }, [campaign.messages.length, loading, lastIsReply]);
 
   /**
    * Show the AI the new pictures, and put every picture it has not described
@@ -337,7 +348,7 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy, onBranch, 
   const suggestions = useMemo(() => splitSuggestions(latestReply).suggestions, [latestReply]);
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col">
+    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-10">
         <div className="mx-auto max-w-3xl space-y-8">
           {(campaign.setup.pictures?.length ?? 0) > 0 && <div className="flex flex-wrap gap-3">{campaign.setup.pictures?.map((picture) => <PictureAttachment key={picture.path} compact picture={picture} />)}</div>}
@@ -365,6 +376,7 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy, onBranch, 
               {error}
             </div>
           )}
+          {!loading && <SceneStrip campaign={campaign} onChange={onChange} />}
           {!loading && <TurnActions campaign={campaign} onUndo={undo} onRetry={retry} />}
           {!loading && campaign.messages.length === 0 && error && (
             <Button type="button" variant="outline" onClick={retry}>

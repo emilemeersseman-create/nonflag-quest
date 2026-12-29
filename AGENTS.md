@@ -16,3 +16,7 @@
 - Who knows what (`src/lib/witnesses.ts`): every reply ends with a "Present:" line that the app cuts out and saves on the message. The storyteller only gets a secret when someone in the scene knows it. Private things belong only in the secrets list, never in key facts, cards or the summary.
 - How people feel about the player and react (`src/lib/reactions.ts`): the rules for the storyteller and the bookkeeper live there, and each card's `nature` says who someone is. Keep them when changing prompts, or everyone drifts back to liking the player. Never spend a separate AI call on them.
 - New people get varied names through `src/lib/names.ts`: letters drawn by the app go with every turn. Never replace this with example names in a prompt, because the AI copies those.
+- The look: `SceneBanner` shows a drawn view of the place, time of day and weather, read by `src/lib/scene.ts` from what the AI already wrote. Never spend an AI call on it.
+- Portraits (`src/lib/portraits.ts`) are small pictures kept inside the campaign, so they come along in backups and "what if" paths. They are never sent to the AI. The painter never hears secrets or plans.
+- The narrator's face (`src/lib/narrator-face.ts`) moves its lips only when the app drew it or the AI made it up. A picture the player chose may show a real person, so it stays still.
+- Portraits and the narrator's face are painted only when the player asks.

@@ -7,7 +7,6 @@ export const GAME =
 
 /** Words of this app on the page for a new campaign. */
 export const WORDS = {
-  kicker: "Quest",
   heading: "Begin a Quest",
   intro: "One scene at a time. Talk your way up from nothing.",
   one: "quest",
@@ -137,3 +136,6 @@ export function roll(): ReadyMade {
   const place = pick(PLACES);
   return { title: "", persona: capital(`${pick(place.people)}, ${pick(TROUBLES)}.`), era: pick(TIMES), setting: place.setting, tone: place.tone };
 }
+
+/** Whether stories here usually play today. Decides how a town looks when no year is known yet. */
+export const PRESENT_DAY = true;

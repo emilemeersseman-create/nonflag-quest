@@ -23,6 +23,9 @@ export const WORDS = {
   due: "Friday night",
 };
 
+/** What a backup file does not hold. */
+export const LOAD_NOTE = "Your pictures are in your private storage. Sign in to see them.";
+
 export const DEFAULT_TONE = "Gritty, modern, dialogue-heavy.";
 
 /** The request that opens the story. Without a chosen scene, or without a persona, someone asks who the player is. */

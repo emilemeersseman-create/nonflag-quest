@@ -63,6 +63,12 @@ function Index() {
     if (next) show(next);
   };
 
+  /** After loading from a file or the backup folder: the open campaign may have a newer version now. */
+  const reload = () => {
+    refresh();
+    setCampaign((now) => (now && storage.get(now.id)) ?? now);
+  };
+
   if (!hydrated) return <div className="min-h-screen bg-background" />;
 
   // Safety net: if we somehow lost the active campaign but chronicles still exist,
@@ -80,6 +86,7 @@ function Index() {
     return (
       <CampaignSetup
         campaigns={all}
+        onLoaded={reload}
         onStart={(c) => {
           setCampaign(c);
           setCreatingNew(false);
@@ -116,16 +123,7 @@ function Index() {
         panel={panel}
         onPanel={setPanel}
         onNew={() => setCreatingNew(true)}
-        onImported={() => {
-          const list = storage.list();
-          setAll(list);
-          const current = list.find((c) => c.id === campaign.id);
-          if (current) setCampaign(current);
-          else if (list[0]) {
-            storage.setActive(list[0].id);
-            setCampaign(list[0]);
-          }
-        }}
+        onImported={reload}
 
         onDelete={(id) => {
           storage.remove(id);

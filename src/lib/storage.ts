@@ -63,6 +63,11 @@ const saves = createSaves(
   },
   normalize,
   (c) => JSON.stringify(exportOf([c])),
+  (text) => {
+    const file = JSON.parse(text) as Partial<ChronicleExport> | null;
+    const c = file?.format === EXPORT_FORMAT ? file.campaigns?.[0] : undefined;
+    return c && typeof c.id === "string" && c.setup ? normalize(c) : null;
+  },
 );
 
 /** Earlier records are only for undo, so a file goes without them. */

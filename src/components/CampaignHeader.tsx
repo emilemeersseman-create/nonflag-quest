@@ -129,7 +129,7 @@ export function CampaignHeader({
           )}
         </div>
         <NarratorMenu />
-        <BackupMenu />
+        <BackupMenu onLoaded={onImported} />
         <button
           onClick={() => setOpen((o) => !o)}
           className="rounded border border-border px-3 py-1.5 text-xs uppercase tracking-[0.2em] text-muted-foreground hover:border-gold hover:text-gold"

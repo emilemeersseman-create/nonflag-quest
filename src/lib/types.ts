@@ -24,6 +24,8 @@ export const PACE_GUIDANCE: Record<Pace, string> = {
 export interface Picture {
   path: string;
   name: string;
+  /** What the AI saw in the picture, so later turns still know it. */
+  description?: string;
 }
 
 export interface ChatMessage {

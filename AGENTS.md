@@ -1,5 +1,5 @@
 # Project architecture
 - Store picture bytes in private Cloud storage under the authenticated user's ID; keep only paths and names in browser-saved chronicles to avoid browser quota exhaustion and public access.
-- Render uploaded pictures as private visual attachments without changing the Chronicler's text-only AI contract; this keeps existing narration behavior unchanged.
+- Uploaded pictures are private attachments that the Chronicler also sees: a small copy goes to the AI with the action, and the AI's written description is saved on the picture so later turns still know it.
 - Use browser speech synthesis with recognized English female voices and explicit unavailable states; never silently substitute a male voice.
-- Keep upload and speech controls in dedicated shared components so setup and chat use the same behavior.
+- Keep upload and speech controls in dedicated shared components so setup and chat use the same behavior.

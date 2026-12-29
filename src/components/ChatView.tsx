@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { playTurn, compressAndUpdate } from "@/lib/chronicle.functions";
+import { playTurn, compressAndUpdate, describePicture } from "@/lib/chronicle.functions";
 import { COMPRESS_TRIGGER, KEEP_RECENT, unsummarizedMessages } from "@/lib/memory";
+import { contentForAI, earlierPictureNotes, picturesToDescribe } from "@/lib/picture-notes";
+import { pictureForAI } from "@/lib/pictures";
 import { storage } from "@/lib/storage";
 import { MessageList, type Illustration } from "@/components/MessageList";
 import { ActionComposer } from "@/components/ActionComposer";
@@ -14,6 +16,22 @@ interface Props {
   onUpdate: (c: Campaign) => void;
 }
 
+/** The server accepts this many pictures per action; any others arrive as descriptions. */
+const MAX_IMAGES = 6;
+const PICTURE_MISSED =
+  "The Chronicler could not fully read your picture, so it may be missing from this reply or from later ones. It will be tried again on your next action.";
+
+function withDescriptions(c: Campaign, described: Map<string, string>): Campaign {
+  if (described.size === 0) return c;
+  const update = (p: Picture): Picture =>
+    described.has(p.path) ? { ...p, description: described.get(p.path) } : p;
+  return {
+    ...c,
+    setup: { ...c.setup, pictures: c.setup.pictures?.map(update) },
+    messages: c.messages.map((m) => (m.pictures?.length ? { ...m, pictures: m.pictures.map(update) } : m)),
+  };
+}
+
 export function ChatView({ campaign, onUpdate }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -22,6 +40,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
 
   const runTurn = useServerFn(playTurn);
   const runCompress = useServerFn(compressAndUpdate);
+  const runDescribe = useServerFn(describePicture);
 
   // Keep the latest campaign in a ref so `send` stays referentially stable.
   const campaignRef = useRef(campaign);
@@ -30,6 +49,32 @@ export function ChatView({ campaign, onUpdate }: Props) {
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [campaign.messages.length, loading]);
+
+  /**
+   * Show the AI the new pictures, and put every picture it has not described
+   * yet into words. A picture that fails is skipped and tried again next turn.
+   */
+  async function lookAtPictures(c: Campaign, fresh: Picture[]) {
+    const images: string[] = [];
+    const described = new Map<string, string>();
+    let missed = false;
+    const all = [...(c.setup.pictures ?? []), ...c.messages.flatMap((m) => m.pictures ?? [])];
+    await Promise.all(
+      picturesToDescribe(all, fresh).map(async (picture) => {
+        const isFresh = fresh.includes(picture);
+        try {
+          const image = await pictureForAI(picture);
+          if (isFresh) images.push(image);
+          const { description } = await runDescribe({ data: { image } });
+          described.set(picture.path, description);
+        } catch (e) {
+          console.error("picture could not be read (will retry next turn):", e);
+          if (isFresh) missed = true;
+        }
+      }),
+    );
+    return { campaign: withDescriptions(c, described), images: images.slice(0, MAX_IMAGES), missed };
+  }
 
   const send = useCallback(
     async (userText: string, isOpener = false, pictures: Picture[] = []) => {
@@ -53,10 +98,19 @@ export function ChatView({ campaign, onUpdate }: Props) {
       }
 
       try {
+        // The opening scene looks at the pictures chosen during setup.
+        const fresh = isOpener ? (working.setup.pictures ?? []) : pictures;
+        const seen = await lookAtPictures(working, fresh);
+        if (seen.campaign !== working) {
+          working = seen.campaign;
+          storage.save(working);
+          onUpdate(working);
+        }
+
         const tail = unsummarizedMessages(working);
         const recent = isOpener
           ? []
-          : tail.slice(0, -1).map((m) => ({ role: m.role, content: m.content }));
+          : tail.slice(0, -1).map((m) => ({ role: m.role, content: contentForAI(m) }));
 
         const { narration } = await runTurn({
           data: {
@@ -64,7 +118,13 @@ export function ChatView({ campaign, onUpdate }: Props) {
             summary: working.summary,
             world: working.world,
             recentMessages: recent,
-             userMessage: userText || "I add a picture to my chronicle.",
+            userMessage: isOpener ? userText : contentForAI(tail[tail.length - 1]),
+            images: seen.images,
+            pictureNotes: earlierPictureNotes(
+              working.messages,
+              working.messages.length - tail.length,
+              working.setup.pictures,
+            ),
           },
         });
 
@@ -78,6 +138,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
         working = { ...working, messages: [...working.messages, aiMsg] };
         storage.save(working);
         onUpdate(working);
+        if (seen.missed) setError(PICTURE_MISSED);
 
         const uncompressedCount = working.messages.length - (working.summarizedThrough + 1);
         if (uncompressedCount > COMPRESS_TRIGGER) {
@@ -90,7 +151,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
                   setup: working.setup,
                   previousSummary: working.summary,
                   world: working.world,
-                  messagesToCompress: slice.map((m) => ({ role: m.role, content: m.content })),
+                  messagesToCompress: slice.map((m) => ({ role: m.role, content: contentForAI(m) })),
                 },
               });
               working = { ...working, world, summary, summarizedThrough: compressUpTo - 1 };
@@ -108,7 +169,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
                 setup: working.setup,
                 previousSummary: working.summary,
                 world: working.world,
-                messagesToCompress: slice.map((m) => ({ role: m.role, content: m.content })),
+                messagesToCompress: slice.map((m) => ({ role: m.role, content: contentForAI(m) })),
               },
             });
             working = { ...working, world, summary };

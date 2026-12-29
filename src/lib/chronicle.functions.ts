@@ -32,12 +32,18 @@ const setupSchema = z.object({
   pace: z.enum(["glacial", "grounded", "brisk", "legendary"]).default("grounded"),
 });
 
+const imageSchema = z.string().startsWith("data:image/").max(3_000_000);
+
 const turnInputSchema = z.object({
   setup: setupSchema,
   summary: z.string(),
   world: worldSchema,
   recentMessages: z.array(messageSchema), // already trimmed by client
   userMessage: z.string(),
+  /** Pictures attached to this action, as data URLs. */
+  images: z.array(imageSchema).max(6).default([]),
+  /** What earlier pictures showed. */
+  pictureNotes: z.array(z.string()).default([]),
 });
 
 const summarizeInputSchema = z.object({
@@ -63,7 +69,12 @@ function paceGuidance(p: z.infer<typeof setupSchema>["pace"]): string {
   }
 }
 
-function systemPrompt(setup: z.infer<typeof setupSchema>, summary: string, world: z.infer<typeof worldSchema>) {
+function systemPrompt(
+  setup: z.infer<typeof setupSchema>,
+  summary: string,
+  world: z.infer<typeof worldSchema>,
+  pictureNotes: string[],
+) {
   return `You are the Game Master of a text-based, scene-by-scene quest game (in the style of Questner). The player types an action; you play out that single moment.
 
 THE PLAYER CHARACTER:
@@ -107,6 +118,11 @@ CANONICAL STATE (treat as truth):
 - People: ${world.relationships.map((a) => `${a.label}: ${a.value}`).join("; ") || "none recorded"}
 - Key facts: ${world.keyFacts.join(" | ") || "none yet"}
 
+PICTURES FROM THE PLAYER:
+The player may attach pictures to show what they mean, such as a building they want to live in. Look at them closely and treat what they show as how that thing looks in this world. Their words say what the picture is for. Work its visible details into the scene, and never contradict them later. Fit it to the era where needed.
+Shown earlier:
+${pictureNotes.map((n) => `- ${n}`).join("\n") || "(none)"}
+
 STORY SO FAR:
 ${summary || "(the very first scene)"}
 
@@ -121,9 +137,17 @@ export const playTurn = createServerFn({ method: "POST" })
     if (!key) throw new Error("LOVABLE_API_KEY not configured");
 
     const messages = [
-      { role: "system", content: systemPrompt(data.setup, data.summary, data.world) },
+      { role: "system", content: systemPrompt(data.setup, data.summary, data.world, data.pictureNotes) },
       ...data.recentMessages,
-      { role: "user", content: data.userMessage },
+      {
+        role: "user",
+        content: data.images.length
+          ? [
+              { type: "text", text: data.userMessage },
+              ...data.images.map((url) => ({ type: "image_url", image_url: { url } })),
+            ]
+          : data.userMessage,
+      },
     ];
 
     const res = await fetch(GATEWAY_URL, {
@@ -215,6 +239,40 @@ const worldUpdateTool = {
     },
   },
 };
+
+/** Put a picture into words once, so later turns know it without resending it. */
+export const describePicture = createServerFn({ method: "POST" })
+  .inputValidator((d: unknown) => z.object({ image: imageSchema }).parse(d))
+  .handler(async ({ data }) => {
+    const key = process.env.LOVABLE_API_KEY;
+    if (!key) throw new Error("LOVABLE_API_KEY not configured");
+
+    const res = await fetch(GATEWAY_URL, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: MODEL,
+        messages: [
+          {
+            role: "user",
+            content: [
+              {
+                type: "text",
+                text: "Describe this picture for a storyteller who cannot see it. In at most 90 words of plain text, state only what is visible: what it is, style, materials, colours, size, surroundings, distinctive details and any readable text. No introduction.",
+              },
+              { type: "image_url", image_url: { url: data.image } },
+            ],
+          },
+        ],
+      }),
+    });
+    if (!res.ok) throw new Error(`AI gateway error: ${res.status}`);
+
+    const json = await res.json();
+    const description = String(json.choices?.[0]?.message?.content ?? "").trim();
+    if (!description) throw new Error("No description returned");
+    return { description };
+  });
 
 export const compressAndUpdate = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => summarizeInputSchema.parse(d))

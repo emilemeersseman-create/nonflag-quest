@@ -27,3 +27,4 @@
 - The storyteller marks each quote with its speaker (`src/lib/speakers.ts`). `readReply` takes the marks out before saving, and `withSpeakers` puts them back for the storyteller only. `src/lib/cast.ts` gives everyone a voice.
 - Background sound (`src/lib/ambience.ts`, `sound-layers.ts`, `soundscape.ts`) is made by the browser. Keep it soft and close, like ASMR.
 - A place is painted only when the player asks (`src/lib/places.ts`). The drawn view stays the default.
+- Everything the AI writes goes through `askStory` in `src/lib/gateway.ts`: Google with the player's own key (secret `GEMINI_API_KEY`), or Lovable when there is no key or the player chose it under "AI" (`src/lib/story-choice.ts`). Never fall back from one to the other by itself, because Lovable costs credits. Never put the key in code or send it to the browser. Pictures stay on Lovable.

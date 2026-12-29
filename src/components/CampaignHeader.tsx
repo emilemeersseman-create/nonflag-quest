@@ -4,6 +4,7 @@ import { PACE_OPTIONS } from "@/lib/types";
 import { BackupMenu } from "@/components/BackupMenu";
 import { NarratorMenu } from "@/components/NarratorMenu";
 import { SoundMenu } from "@/components/SoundMenu";
+import { StoryAiMenu } from "@/components/StoryAiMenu";
 import { asTree } from "@/lib/branches";
 import { storage, downloadExport, safeFilename } from "@/lib/storage";
 
@@ -131,6 +132,7 @@ export function CampaignHeader({
         </div>
         <NarratorMenu />
         <SoundMenu />
+        <StoryAiMenu />
         <BackupMenu onLoaded={onImported} />
         <button
           onClick={() => setOpen((o) => !o)}

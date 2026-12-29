@@ -4,7 +4,8 @@ import { playTurn, compressAndUpdate, describePicture, fillCharacters, paintScen
 import { COMPRESS_TRIGGER, KEEP_RECENT, nextCardBatch, unsummarizedMessages } from "@/lib/memory";
 import { branch, branchTitle, rereadCost } from "@/lib/branches";
 import { correctionsSince } from "@/lib/edits";
-import { facesForPainter, sceneForPainter } from "@/lib/illustration";
+import { facesOnly } from "@/lib/face-only";
+import { facesForPainter, justBefore, sceneForPainter } from "@/lib/illustration";
 import { withOocRulings } from "@/lib/ooc";
 import { lastActionIndex, undoLastAction, withCheckpoint, withoutLastReply } from "@/lib/undo";
 import { contentForAI, earlierPictureNotes, picturesToDescribe } from "@/lib/picture-notes";
@@ -304,8 +305,13 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
       setIllustrations((all) => ({ ...all, [message.id]: { ...all[message.id], ...illustration } }));
     show({ loading: true, error: undefined });
     try {
-      const faces = facesForPainter(campaignRef.current, message);
-      const scene = sceneForPainter(campaignRef.current, message.content, faces);
+      const faces = await facesOnly(facesForPainter(campaignRef.current, message));
+      const scene = sceneForPainter(
+        campaignRef.current,
+        message.content,
+        faces,
+        justBefore(campaignRef.current.messages, message.id),
+      );
       const painting = await runPaint({ data: { scene, faces } });
       show({ ...painting, faces: faces.map((f) => f.name), loading: false });
     } catch (e) {

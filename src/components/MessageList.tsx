@@ -12,6 +12,8 @@ export interface Illustration {
   image?: string;
   /** Painted by the second model, after the first declined. */
   second?: boolean;
+  /** A milder version, because both models declined the scene as written. */
+  milder?: boolean;
   /** Whose portraits the painter was given. */
   faces?: string[];
   loading: boolean;
@@ -51,6 +53,11 @@ const MessageItem = memo(function MessageItem({
         />
       )}
       {illustration?.image && <PaintedWith names={illustration.faces} />}
+      {illustration?.image && illustration.milder && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          The image models declined this scene as it is written, so this is a milder version of it.
+        </p>
+      )}
       {illustration?.second && (
         <p className="mt-2 text-xs text-muted-foreground">
           The first image model could not paint this scene, so a second one did. That costs about as much as four turns.

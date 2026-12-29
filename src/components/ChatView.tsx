@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { playTurn, compressAndUpdate, describePicture } from "@/lib/chronicle.functions";
-import { COMPRESS_TRIGGER, KEEP_RECENT, unsummarizedMessages } from "@/lib/memory";
+import { playTurn, compressAndUpdate, describePicture, fillCharacters } from "@/lib/chronicle.functions";
+import { COMPRESS_TRIGGER, KEEP_RECENT, nextCardBatch, unsummarizedMessages } from "@/lib/memory";
 import { contentForAI, earlierPictureNotes, picturesToDescribe } from "@/lib/picture-notes";
 import { pictureForAI } from "@/lib/pictures";
 import { storage } from "@/lib/storage";
@@ -35,6 +35,7 @@ function withDescriptions(c: Campaign, described: Map<string, string>): Campaign
 
 export function ChatView({ campaign, onUpdate }: Props) {
   const [loading, setLoading] = useState(false);
+  const [fillingCards, setFillingCards] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [illustrations, setIllustrations] = useState<Record<string, Illustration>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -42,6 +43,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
   const runTurn = useServerFn(playTurn);
   const runCompress = useServerFn(compressAndUpdate);
   const runDescribe = useServerFn(describePicture);
+  const runFill = useServerFn(fillCharacters);
 
   // Keep the latest campaign in a ref so `send` stays referentially stable.
   const campaignRef = useRef(campaign);
@@ -75,6 +77,27 @@ export function ChatView({ campaign, onUpdate }: Props) {
       }),
     );
     return { campaign: withDescriptions(c, described), images: images.slice(0, MAX_IMAGES), missed };
+  }
+
+  /** Give a campaign from before character cards its cards, once, from its saved messages. */
+  async function fillOlderCards(c: Campaign): Promise<Campaign> {
+    let next = c;
+    for (let batch = nextCardBatch(next); batch; batch = nextCardBatch(next)) {
+      setFillingCards(true);
+      const people = await runFill({
+        data: {
+          setup: next.setup,
+          characters: next.world.characters,
+          relationships: next.world.relationships,
+          messages: batch.messages.map((m) => ({ role: m.role, content: contentForAI(m) })),
+        },
+      });
+      next = { ...next, world: { ...next.world, ...people }, charactersThrough: batch.through };
+      storage.save(next);
+      onUpdate(next);
+    }
+    setFillingCards(false);
+    return next;
   }
 
   const send = useCallback(
@@ -148,6 +171,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
           const slice = working.messages.slice(working.summarizedThrough + 1, compressUpTo);
           if (slice.length > 0) {
             try {
+              working = await fillOlderCards(working);
               const { world, summary } = await runCompress({
                 data: {
                   setup: working.setup,
@@ -156,29 +180,18 @@ export function ChatView({ campaign, onUpdate }: Props) {
                   messagesToCompress: slice.map((m) => ({ role: m.role, content: contentForAI(m) })),
                 },
               });
-              working = { ...working, world, summary, summarizedThrough: compressUpTo - 1 };
+              working = {
+                ...working,
+                world,
+                summary,
+                summarizedThrough: compressUpTo - 1,
+                charactersThrough: compressUpTo - 1,
+              };
               storage.save(working);
               onUpdate(working);
             } catch (e) {
               console.error("compression failed (non-fatal):", e);
             }
-          }
-        } else if (working.messages.length % 4 === 0) {
-          try {
-            const slice = working.messages.slice(working.summarizedThrough + 1);
-            const { world, summary } = await runCompress({
-              data: {
-                setup: working.setup,
-                previousSummary: working.summary,
-                world: working.world,
-                messagesToCompress: slice.map((m) => ({ role: m.role, content: contentForAI(m) })),
-              },
-            });
-            working = { ...working, world, summary };
-            storage.save(working);
-            onUpdate(working);
-          } catch {
-            /* ignore */
           }
         }
       } catch (e) {
@@ -194,6 +207,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
         else setError(msg);
       } finally {
         setLoading(false);
+        setFillingCards(false);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -279,7 +293,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
 
           {loading && (
             <div className="divider-ornament text-sm italic">
-              <span>the Chronicler writes…</span>
+              <span>{fillingCards ? "writing cards for the people you met earlier, this happens once…" : "the Chronicler writes…"}</span>
             </div>
           )}
           {error && (

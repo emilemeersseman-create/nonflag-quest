@@ -42,13 +42,31 @@ export interface LedgerEntry {
   note?: string;
 }
 
+/** Everything remembered about one character. The app never deletes a card. */
+export interface Character {
+  name: string;
+  aliases: string[];
+  who: string;
+  look: string; // appearance, manner and way of speaking
+  wants: string;
+  standing: string; // how they feel about the player now
+  history: string[]; // moments shared with the player, oldest first
+  knows: string[]; // what they know, including secrets
+  lastSeen: string;
+  family?: string;
+  born?: string;
+  died?: string;
+}
+
 export interface WorldState {
   netWorth: string;
   currency: string;
   assets: LedgerEntry[];
   incomeStreams: LedgerEntry[];
   liabilities: LedgerEntry[];
-  relationships: LedgerEntry[]; // key people / factions and standing
+  /** One card per character, latest changed last. */
+  characters: Character[];
+  relationships: LedgerEntry[]; // families, factions and other groups, and their standing
   keyFacts: string[]; // durable lore the AI must remember
   currentDate: string; // in-world date
   location: string;
@@ -72,6 +90,8 @@ export interface Campaign {
   summary: string;
   /** Index in messages[] up to (and including) which turns are summarized. */
   summarizedThrough: number;
+  /** Index in messages[] up to which character cards are filled in. Missing in campaigns from before cards. */
+  charactersThrough?: number;
   world: WorldState;
 }
 
@@ -81,6 +101,7 @@ export const emptyWorld = (): WorldState => ({
   assets: [],
   incomeStreams: [],
   liabilities: [],
+  characters: [],
   relationships: [],
   keyFacts: [],
   currentDate: "",

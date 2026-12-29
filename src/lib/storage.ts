@@ -1,5 +1,6 @@
 import type { Campaign } from "./types";
 import { emptyWorld } from "./types";
+import { readCharacters } from "./characters";
 
 const KEY = "chronicle.campaigns.v1";
 const BACKUP_KEY = "chronicle.campaigns.backup.v1";
@@ -24,6 +25,7 @@ function emit() {
 function normalize(c: Campaign): Campaign {
   if (!c.setup.pace) c.setup.pace = "grounded";
   if (!c.world) c.world = emptyWorld();
+  c.world.characters = readCharacters(c.world.characters);
   if (!Array.isArray(c.messages)) c.messages = [];
   if (typeof c.summarizedThrough !== "number") c.summarizedThrough = -1;
   if (typeof c.summary !== "string") c.summary = "";

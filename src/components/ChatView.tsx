@@ -18,6 +18,7 @@ import { narrator } from "@/lib/narrator";
 import { MessageList, type Illustration } from "@/components/MessageList";
 import type { Branching } from "@/components/BranchButton";
 import { SceneStrip } from "@/components/SceneStrip";
+import { StatusList } from "@/components/StatusList";
 import { TurnActions } from "@/components/TurnActions";
 import { ActionComposer, type RestoredAction } from "@/components/ActionComposer";
 import { Button } from "@/components/ui/button";
@@ -350,7 +351,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-10">
-        <div className="mx-auto max-w-3xl space-y-8">
+        <div className="space-y-8">
           {(campaign.setup.pictures?.length ?? 0) > 0 && <div className="flex flex-wrap gap-3">{campaign.setup.pictures?.map((picture) => <PictureAttachment key={picture.path} compact picture={picture} />)}</div>}
           {campaign.messages.length === 0 && !loading && (
             <div className="text-center font-serif italic text-muted-foreground">
@@ -376,6 +377,10 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
               {error}
             </div>
           )}
+          <StatusList
+            messages={campaign.messages}
+            className="rounded border border-border p-4 lg:hidden"
+          />
           {!loading && <SceneStrip campaign={campaign} onChange={onChange} />}
           {!loading && <TurnActions campaign={campaign} onUndo={undo} onRetry={retry} />}
           {!loading && campaign.messages.length === 0 && error && (

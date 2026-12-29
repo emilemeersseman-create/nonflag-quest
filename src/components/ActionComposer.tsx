@@ -62,10 +62,10 @@ export const ActionComposer = memo(function ActionComposer({ restored, loading, 
       className="border-t border-border bg-card/60 p-4"
     >
       <SuggestedActions suggestions={suggestions} disabled={loading} onPick={pick} />
-      <div className="mx-auto mb-2 flex max-h-32 max-w-3xl gap-2 overflow-x-auto">
+      <div className="mb-2 flex max-h-32 gap-2 overflow-x-auto">
         {pictures.map((picture) => <div key={picture.path} className="shrink-0"><PictureAttachment compact picture={picture} onRemove={() => setPictures((items) => items.filter((item) => item.path !== picture.path))} /></div>)}
       </div>
-      <div className="mx-auto flex max-w-3xl items-end gap-2">
+      <div className="flex items-end gap-2">
         <PictureUpload ref={uploadRef} disabled={loading} onBusyChange={setUploading} onUploaded={(picture) => setPictures((items) => [...items, picture])} />
         <textarea
           ref={textRef}
@@ -94,7 +94,7 @@ export const ActionComposer = memo(function ActionComposer({ restored, loading, 
           Act
         </Button>
       </div>
-      <div className="mx-auto mt-2 max-w-3xl text-center text-xs text-muted-foreground">
+      <div className="mt-2 text-center text-xs text-muted-foreground">
         Enter to act · Shift+Enter for a new line · (OOC: ...) to instruct the AI
       </div>
     </form>

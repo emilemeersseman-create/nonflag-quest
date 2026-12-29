@@ -5,10 +5,7 @@ import { PictureAttachment } from "@/components/PictureAttachment";
 import { BranchButton, type Branching } from "@/components/BranchButton";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Button } from "@/components/ui/button";
-import { stripLedger } from "@/lib/speech";
-import { splitSuggestions } from "@/lib/suggestions";
-
-const LEDGER_LABELS = ["Location", "Time", "Funds", "Stress", "Inventory", "Reputation"];
+import { splitStatus } from "@/lib/status";
 
 export interface Illustration {
   image?: string;
@@ -18,31 +15,13 @@ export interface Illustration {
   error?: string;
 }
 
-/** Force each ledger entry onto its own line, even if the model ran them together. */
-function formatLedger(content: string): string {
-  const idx = content.search(/\n-{3,}\s*\n(?=[\s\S]*\*\*(Location|Funds|Time)\*\*)/);
-  if (idx === -1) return content;
-  const head = content.slice(0, idx).trimEnd();
-  let tail = content.slice(idx).replace(/^\n-{3,}\s*\n/, "");
-  for (const label of LEDGER_LABELS) {
-    tail = tail.replace(new RegExp(`\\s*(?:\\*\\*)?${label}(?:\\*\\*)?\\s*:`, "g"), `\n- **${label}**:`);
-  }
-  const lines = tail
-    .split("\n")
-    .map((l) => l.trim())
-    .filter(Boolean);
-  return `${head}\n\n---\n\n${lines.join("\n")}\n`;
-}
-
 const MessageItem = memo(function MessageItem({
   message,
-  isLatestAssistant,
   illustration,
   onIllustrate,
   branching,
 }: {
   message: ChatMessage;
-  isLatestAssistant: boolean;
   illustration?: Illustration;
   onIllustrate?: (message: ChatMessage) => void;
   branching: Branching;
@@ -57,18 +36,15 @@ const MessageItem = memo(function MessageItem({
       </div>
     );
   }
-  const { story } = splitSuggestions(message.content);
   return (
     <article className="prose-chronicle">
-      <ReactMarkdown>
-        {isLatestAssistant ? formatLedger(story) : stripLedger(story)}
-      </ReactMarkdown>
+      <ReactMarkdown>{splitStatus(message.content).story}</ReactMarkdown>
 
       {illustration?.image && (
         <img
           src={illustration.image}
           alt="Illustration of the current scene"
-          className="mt-4 block w-full rounded border border-gold/30"
+          className="mt-4 block w-full max-w-3xl rounded border border-gold/30"
         />
       )}
       {illustration?.second && (
@@ -117,14 +93,12 @@ export const MessageList = memo(function MessageList({
   branching: Branching;
 }) {
   const visible = messages.filter((m) => !/FORCE_RELOAD|<!doctype html|<html/i.test(m.content));
-  const lastAssistantId = [...visible].reverse().find((m) => m.role === "assistant")?.id;
   return (
     <>
       {visible.map((m) => (
         <MessageItem
           key={m.id}
           message={m}
-          isLatestAssistant={m.id === lastAssistantId}
           illustration={illustrations?.[m.id]}
           onIllustrate={m.role === "assistant" ? onIllustrate : undefined}
           branching={branching}

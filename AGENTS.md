@@ -18,5 +18,6 @@
 - New people get varied names through `src/lib/names.ts`: letters drawn by the app go with every turn. Never replace this with example names in a prompt, because the AI copies those.
 - The look: `SceneBanner` shows a drawn view of the place, time of day and weather, read by `src/lib/scene.ts` from what the AI already wrote. Never spend an AI call on it.
 - Portraits (`src/lib/portraits.ts`) are small pictures kept inside the campaign, so they come along in backups and "what if" paths. They are never sent to the AI. The painter never hears secrets or plans.
-- The narrator's face (`src/lib/narrator-face.ts`) moves its lips only when the app drew it or the AI made it up. A picture the player chose may show a real person, so it stays still.
+- The narrator's face (`src/lib/narrator-face.ts`) moves its lips while reading, also in a picture the player chose. Such a picture must not show a real person.
+- The ledger under each reply is cut out by `src/lib/status.ts` and shown beside the story. Keep it in the saved reply: the AI continues from its numbers.
 - Portraits and the narrator's face are painted only when the player asks.

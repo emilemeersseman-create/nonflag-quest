@@ -4,6 +4,7 @@ import type { ChatMessage } from "@/lib/types";
 import { PictureAttachment } from "@/components/PictureAttachment";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Button } from "@/components/ui/button";
+import { stripLedger } from "@/lib/speech";
 
 const LEDGER_LABELS = ["Location", "Time", "Funds", "Stress", "Inventory", "Reputation"];
 
@@ -12,12 +13,6 @@ export interface Illustration {
   final: boolean;
   loading: boolean;
   error?: string;
-}
-
-/** Remove the trailing status ledger from older messages so only the latest one shows it. */
-function stripLedger(content: string): string {
-  const idx = content.search(/\n-{3,}\s*\n(?=[\s\S]*\*\*(Location|Funds|Time)\*\*)/);
-  return idx === -1 ? content : content.slice(0, idx).trimEnd();
 }
 
 /** Force each ledger entry onto its own line, even if the model ran them together. */
@@ -82,7 +77,7 @@ const MessageItem = memo(function MessageItem({
       )}
 
       <div className="mt-3 flex flex-wrap items-start gap-2">
-        <ReadAloud text={isLatestAssistant ? formatLedger(message.content) : stripLedger(message.content)} />
+        <ReadAloud id={message.id} text={message.content} />
       {onIllustrate && (
         <Button
           type="button"

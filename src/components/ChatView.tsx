@@ -5,6 +5,7 @@ import { COMPRESS_TRIGGER, KEEP_RECENT, unsummarizedMessages } from "@/lib/memor
 import { contentForAI, earlierPictureNotes, picturesToDescribe } from "@/lib/picture-notes";
 import { pictureForAI } from "@/lib/pictures";
 import { storage } from "@/lib/storage";
+import { narrator } from "@/lib/narrator";
 import { MessageList, type Illustration } from "@/components/MessageList";
 import { ActionComposer } from "@/components/ActionComposer";
 import { streamImage } from "@/lib/streamImage";
@@ -138,6 +139,7 @@ export function ChatView({ campaign, onUpdate }: Props) {
         working = { ...working, messages: [...working.messages, aiMsg] };
         storage.save(working);
         onUpdate(working);
+        if (mountedRef.current) narrator.autoRead(aiMsg.id, aiMsg.content);
         if (seen.missed) setError(PICTURE_MISSED);
 
         const uncompressedCount = working.messages.length - (working.summarizedThrough + 1);
@@ -197,6 +199,16 @@ export function ChatView({ campaign, onUpdate }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
+
+  // Leaving a chronicle silences it, and stops a late reply from being read.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      narrator.stop();
+    };
+  }, []);
 
   // Kick off opening narration when campaign is brand new.
   useEffect(() => {

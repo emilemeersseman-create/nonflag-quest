@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Campaign, Pace } from "@/lib/types";
 import { PACE_OPTIONS } from "@/lib/types";
+import { NarratorMenu } from "@/components/NarratorMenu";
 import { storage, downloadExport, safeFilename } from "@/lib/storage";
 
 interface Props {
@@ -120,6 +121,7 @@ export function CampaignHeader({
             </div>
           )}
         </div>
+        <NarratorMenu />
         <button
           onClick={() => setOpen((o) => !o)}
           className="rounded border border-border px-3 py-1.5 text-xs uppercase tracking-[0.2em] text-muted-foreground hover:border-gold hover:text-gold"

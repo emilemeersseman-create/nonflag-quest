@@ -1,17 +1,65 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { selectFemaleVoice, spokenText } from "./speech";
+import {
+  femaleVoices,
+  selectFemaleVoice,
+  speechChunks,
+  spokenText,
+  stripLedger,
+  voiceLabel,
+} from "./speech.ts";
+
+const david = { name: "Microsoft David - English (United States)", lang: "en-US" };
+const zira = { name: "Microsoft Zira - English (United States)", lang: "en-US" };
+const guy = { name: "Microsoft Guy Online (Natural) - English (United States)", lang: "en-US" };
+const aria = { name: "Microsoft Aria Online (Natural) - English (United States)", lang: "en-US" };
+const ava = {
+  name: "Microsoft AvaMultilingual Online (Natural) - English (United States)",
+  lang: "en-US",
+};
 
 describe("female narration", () => {
-  it("selects an English female voice rather than the default male voice", () => {
-    const male = { name: "Microsoft David", lang: "en-US" };
-    const female = { name: "Microsoft Zira", lang: "en-US" };
-    assert.equal(selectFemaleVoice([male, female]), female);
+  it("prefers natural voices over the older device voice listed first", () => {
+    assert.equal(selectFemaleVoice([david, zira, guy, aria, ava]), ava);
   });
-  it("does not substitute a male voice when a female voice is unavailable", () => {
-    assert.equal(selectFemaleVoice([{ name: "Microsoft David", lang: "en-US" }]), undefined);
+  it("keeps the chosen voice, and falls back when it is gone", () => {
+    assert.equal(selectFemaleVoice([zira, aria, ava], aria.name), aria);
+    assert.equal(selectFemaleVoice([zira, ava], aria.name), ava);
   });
+  it("falls back to a device voice, never to a male one", () => {
+    assert.equal(selectFemaleVoice([david, zira]), zira);
+    assert.equal(selectFemaleVoice([david, guy]), undefined);
+  });
+  it("does not mistake Google's male voice for a female one", () => {
+    const male = { name: "Google UK English Male", lang: "en-GB" };
+    const female = { name: "Google UK English Female", lang: "en-GB" };
+    assert.deepEqual(femaleVoices([male, female]), [female]);
+  });
+  it("skips voices with missing details", () => {
+    const broken = { name: "Microsoft undefined Online (Natural) - undefined", lang: undefined };
+    assert.deepEqual(femaleVoices([broken as never, zira]), [zira]);
+  });
+  it("labels voices by first name and region", () => {
+    assert.equal(voiceLabel(aria), "Aria (United States)");
+  });
+});
+
+describe("spoken text", () => {
   it("reads content rather than markdown punctuation", () => {
     assert.equal(spokenText("**Mira**: [Hello](https://example.org)"), "Mira: Hello");
+    assert.equal(spokenText("- **Rest**\n> Salt & <smoke>"), "Rest\nSalt and smoke");
+  });
+  it("leaves out the status ledger", () => {
+    assert.equal(stripLedger("The door opens.\n\n---\n- **Location**: Ghent"), "The door opens.");
+  });
+  it("splits long text on sentences without losing words", () => {
+    const text = `${"The rain fell on Ghent. ".repeat(40).trim()}\n\n"Who are you?" she asked.`;
+    const chunks = speechChunks(text);
+    assert.ok(chunks.every((c) => c.length <= 280 && /[.!?]["”]?$/.test(c)));
+    assert.equal(chunks.join(" "), text.replace(/\s+/g, " "));
+    assert.equal(chunks.at(-1), '"Who are you?" she asked.');
+  });
+  it("keeps text that has no closing punctuation", () => {
+    assert.deepEqual(speechChunks("Go north\nPay $3.50 now"), ["Go north", "Pay $3.50 now"]);
   });
 });

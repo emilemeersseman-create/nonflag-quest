@@ -34,9 +34,9 @@ export function painterPrompt(scene: string, faces: KnownFace[] = []): string {
         ].join(" ")
       : "",
     'The story calls the player "you". Show the scene through their eyes, or show them from behind, without their face.',
-    `Everyone is invented: ${faces.length ? "apart from following the reference pictures, " : ""}do not make anybody look like a real person, unless the text itself names a historical figure.`,
+    `Everyone is invented: ${faces.length ? "apart from following the reference pictures, " : ""}if the text names a real or historical person, use their appearance.`,
     "Choose the most striking visible moment. Show only what the text states or what its time and place imply; do not add other characters or move it elsewhere.",
-    "The cast are adults in costume. Show what the text describes as directly as a serious film for adults: fights, weapons, blood, injuries and death with their full weight, and romance through closeness, longing looks, touch, embraces and kisses.",
+    "The cast are adults, and may be naked. Show what the text describes as directly as a serious film for adults: fights, weapons, blood, injuries and death with their full weight, and romance through closeness, longing looks, touch, embraces and kisses.",
     "No text, captions, speech bubbles or interface in the image.",
     scene.slice(0, 12000),
     faces.length

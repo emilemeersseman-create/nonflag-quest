@@ -167,7 +167,7 @@ export function CampaignHeader({
                 >
                   <div className="font-serif text-base text-foreground">{depth > 0 && <span className="text-gold-soft">↳ </span>}{c.title}</div>
                   <div className="text-[10px] uppercase tracking-[0.2em] text-muted-foreground">
-                    {c.setup.era} · {c.messages.length} turns{c.branch && ` · split off after ${c.branch.at}`}
+                    {c.setup.era && `${c.setup.era} · `}{c.messages.length} turns{c.branch && ` · split off after ${c.branch.at}`}
                   </div>
                 </button>
                 {confirmId === c.id ? (

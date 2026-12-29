@@ -3,6 +3,8 @@
 - Uploaded pictures are private attachments that the Chronicler also sees: a small copy goes to the AI with the action, and the AI's written description is saved on the picture so later turns still know it.
 - Use browser speech synthesis with recognized English female voices and explicit unavailable states; never silently substitute a male voice. Prefer Edge's online "(Natural)" voices, and never use a paid or token-based speech service.
 - Route all speech through `src/lib/narrator.ts` so only one message is read at a time.
+- The "new campaign" page (`src/components/CampaignSetup.tsx`, `src/lib/new-campaign.ts`) has no required boxes. What is left empty is named as open to the AI (`src/lib/setup-text.ts`), never invented by the app. Only "Fill in the form for me" and catching up an earlier campaign's record may call the AI there, besides putting pictures into words.
+- What the player sets at the start goes straight into the record (`world`, also kept as `origin`), and house rules become rulings. A campaign in the world of an earlier one is made by `src/lib/worlds.ts`: the old character's money and secrets must not come along.
 - Keep upload and speech controls in dedicated shared components so setup and chat use the same behavior.
 - Suggested actions are written by the AI at the end of each reply and turned into buttons by `src/lib/suggestions.ts`; never spend a separate AI call on them, and never send one without the player pressing Act.
 - Campaigns are saved in IndexedDB through `src/lib/saves.ts`, never in localStorage, and are backed up to a folder the player chose by `src/lib/backup.ts`.

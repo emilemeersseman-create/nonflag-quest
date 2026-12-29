@@ -4,6 +4,7 @@ import { RECENT } from "./undo";
 import { readCharacters } from "./characters";
 import { readLeverage, readMatters } from "./dealings";
 import { createSaves } from "./saves";
+import type { NewCampaign } from "./new-campaign";
 
 const KEY = "chronicle.campaigns.v1";
 const BACKUP_KEY = "chronicle.campaigns.backup.v1";
@@ -75,17 +76,15 @@ function exportOf(campaigns: Campaign[]): ChronicleExport {
 
 export const storage = {
   ...saves,
-  create(setup: Campaign["setup"], title: string): Campaign {
+  create(start: NewCampaign): Campaign {
     const c = saves.save({
       id: crypto.randomUUID(),
-      title,
-      setup,
+      ...start,
       createdAt: Date.now(),
       updatedAt: Date.now(),
       messages: [],
       summary: "",
       summarizedThrough: -1,
-      world: emptyWorld(),
     });
     saves.setActive(c.id);
     return c;

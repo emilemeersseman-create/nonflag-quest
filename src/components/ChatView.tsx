@@ -9,6 +9,8 @@ import { withOocRulings } from "@/lib/ooc";
 import { lastActionIndex, undoLastAction, withCheckpoint, withoutLastReply } from "@/lib/undo";
 import { contentForAI, earlierPictureNotes, picturesToDescribe } from "@/lib/picture-notes";
 import { pictureForAI } from "@/lib/pictures";
+import { openingAction, withDescriptions } from "@/lib/new-campaign";
+import { begin } from "@/lib/ready-made";
 import { presentNow, splitPresent, withWitnesses } from "@/lib/witnesses";
 import { storage } from "@/lib/storage";
 import { splitSuggestions } from "@/lib/suggestions";
@@ -18,7 +20,7 @@ import type { Branching } from "@/components/BranchButton";
 import { TurnActions } from "@/components/TurnActions";
 import { ActionComposer, type RestoredAction } from "@/components/ActionComposer";
 import { Button } from "@/components/ui/button";
-import type { Campaign, ChatMessage, Picture } from "@/lib/types";
+import { pictureKey, type Campaign, type ChatMessage, type Picture } from "@/lib/types";
 import { PictureAttachment } from "@/components/PictureAttachment";
 
 interface Props {
@@ -34,24 +36,10 @@ interface Props {
   onOfferTaken: () => void;
 }
 
-const OPENING =
-  "Open the first scene. Put me somewhere concrete with someone to talk to, and end by asking me who I am.";
-
 /** The server accepts this many pictures per action; any others arrive as descriptions. */
 const MAX_IMAGES = 6;
 const PICTURE_MISSED =
   "The Chronicler could not fully read your picture, so it may be missing from this reply or from later ones. It will be tried again on your next action.";
-
-function withDescriptions(c: Campaign, described: Map<string, string>): Campaign {
-  if (described.size === 0) return c;
-  const update = (p: Picture): Picture =>
-    described.has(p.path) ? { ...p, description: described.get(p.path) } : p;
-  return {
-    ...c,
-    setup: { ...c.setup, pictures: c.setup.pictures?.map(update) },
-    messages: c.messages.map((m) => (m.pictures?.length ? { ...m, pictures: m.pictures.map(update) } : m)),
-  };
-}
 
 export function ChatView({ campaign, onUpdate, busy: loading, onBusy, onBranch, offered, onOfferTaken }: Props) {
   const [fillingCards, setFillingCards] = useState(false);
@@ -59,6 +47,7 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy, onBranch, 
   const [restored, setRestored] = useState<RestoredAction | null>(null);
   const [illustrations, setIllustrations] = useState<Record<string, Illustration>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
+  const openerSent = useRef(false); // effects run twice in development, which would pay for two openings
 
   const runTurn = useServerFn(playTurn);
   const runCompress = useServerFn(compressAndUpdate);
@@ -86,7 +75,7 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy, onBranch, 
    * yet into words. A picture that fails is skipped and tried again next turn.
    */
   async function lookAtPictures(c: Campaign, fresh: Picture[]) {
-    const images: string[] = [];
+    const seen: { picture: Picture; image: string }[] = [];
     const described = new Map<string, string>();
     let missed = false;
     const all = [...(c.setup.pictures ?? []), ...c.messages.flatMap((m) => m.pictures ?? [])];
@@ -95,16 +84,23 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy, onBranch, 
         const isFresh = fresh.includes(picture);
         try {
           const image = await pictureForAI(picture);
-          if (isFresh) images.push(image);
+          if (isFresh) seen.push({ picture, image });
           const { description } = await runDescribe({ data: { image } });
-          described.set(picture.path, description);
+          described.set(pictureKey(picture), description);
         } catch (e) {
           console.error("picture could not be read (will retry next turn):", e);
           if (isFresh) missed = true;
         }
       }),
     );
-    return { campaign: withDescriptions(c, described), images: images.slice(0, MAX_IMAGES), missed };
+    // In the order the player added them, because the opening names them in that order.
+    const sent = seen.sort((a, b) => fresh.indexOf(a.picture) - fresh.indexOf(b.picture)).slice(0, MAX_IMAGES);
+    return {
+      campaign: withDescriptions(c, described),
+      images: sent.map((s) => s.image),
+      shown: sent.map((s) => s.picture),
+      missed,
+    };
   }
 
   /** Give a campaign from before character cards its cards, once, from its saved messages. */
@@ -156,7 +152,7 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy, onBranch, 
           world: working.world,
           recentMessages: tail.slice(0, -1).map((m) => ({ role: m.role, content: withWitnesses(splitSuggestions(contentForAI(m)).story, m) })),
           present: presentNow(working.messages),
-          userMessage: isOpener ? OPENING : contentForAI(tail[tail.length - 1]),
+          userMessage: isOpener ? openingAction(working, begin, seen.shown) : contentForAI(tail[tail.length - 1]),
           images: seen.images,
           pictureNotes: earlierPictureNotes(working.messages, firstSent, working.setup.pictures),
           rulings: (working.rulings ?? []).map((r) => r.text),
@@ -281,7 +277,8 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy, onBranch, 
 
   // Kick off opening narration when campaign is brand new.
   useEffect(() => {
-    if (campaign.messages.length === 0 && !loading) {
+    if (campaign.messages.length === 0 && !loading && !openerSent.current) {
+      openerSent.current = true;
       void reply(campaign);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -343,7 +340,7 @@ export function ChatView({ campaign, onUpdate, busy: loading, onBusy, onBranch, 
     <div className="flex h-full min-h-0 flex-1 flex-col">
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-10">
         <div className="mx-auto max-w-3xl space-y-8">
-          {(campaign.setup.pictures?.length ?? 0) > 0 && <div className="flex flex-wrap gap-3">{campaign.setup.pictures?.map((picture) => <PictureAttachment key={picture.path} picture={picture} />)}</div>}
+          {(campaign.setup.pictures?.length ?? 0) > 0 && <div className="flex flex-wrap gap-3">{campaign.setup.pictures?.map((picture) => <PictureAttachment key={picture.path} compact picture={picture} />)}</div>}
           {campaign.messages.length === 0 && !loading && (
             <div className="text-center font-serif italic text-muted-foreground">
               The ink is wet. The chronicle waits.

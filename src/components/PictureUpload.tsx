@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { forwardRef, useImperativeHandle, useRef, useState } from "react";
 import { ImagePlus, Loader2 } from "lucide-react";
 import { LovableMark } from "@lovable.dev/cloud-auth-js/react";
 import { lovable } from "@/integrations/lovable/index";
@@ -8,7 +8,20 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { uploadPicture } from "@/lib/pictures";
 import type { Picture } from "@/lib/types";
 
-export function PictureUpload({ onUploaded, onBusyChange, disabled = false }: { onUploaded: (picture: Picture) => void; onBusyChange?: (busy: boolean) => void; disabled?: boolean }) {
+/** Lets the box beside the button hand over pictures that were pasted into it. */
+export interface PictureUploadHandle {
+  add: (files: File[]) => void;
+}
+
+interface Props {
+  onUploaded: (picture: Picture) => void;
+  onBusyChange?: (busy: boolean) => void;
+  disabled?: boolean;
+}
+
+export const PictureUpload = forwardRef<PictureUploadHandle, Props>(function PictureUpload({ onUploaded, onBusyChange, disabled = false }, ref) {
+  /** Pasted before signing in, and added right after. */
+  const waiting = useRef<File[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [signIn, setSignIn] = useState(false);
@@ -19,12 +32,28 @@ export function PictureUpload({ onUploaded, onBusyChange, disabled = false }: { 
     if (!session) { setSignIn(true); return; }
     inputRef.current?.click();
   };
+  const upload = async (files: File[]) => {
+    if (files.length === 0) return;
+    setBusy(true); onBusyChange?.(true); setError("");
+    try { for (const file of files) onUploaded(await uploadPicture(file)); }
+    catch (error) { setError(error instanceof Error ? error.message : "Picture upload failed."); }
+    finally { setBusy(false); onBusyChange?.(false); }
+  };
+  useImperativeHandle(ref, () => ({
+    add: (files) => {
+      void supabase.auth.getSession().then(({ data: { session } }) => {
+        if (session) return upload(files);
+        waiting.current = files;
+        setSignIn(true);
+      });
+    },
+  }));
   const authenticate = async (provider: "google" | "lovable") => {
     setBusy(true);
     try {
       const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: window.location.origin });
       if (result.error) throw result.error;
-      if (!result.redirected) setSignIn(false);
+      if (!result.redirected) { setSignIn(false); await upload(waiting.current.splice(0)); }
     } catch { setError("Sign-in could not be completed. Please try again."); }
     finally { setBusy(false); }
   };
@@ -33,17 +62,13 @@ export function PictureUpload({ onUploaded, onBusyChange, disabled = false }: { 
       <Button type="button" variant="outline" size="icon" disabled={disabled || busy} onClick={() => void choose()} aria-label="Upload picture" title="Upload picture" className="border-gold/40 text-primary">
         {busy ? <Loader2 className="animate-spin" /> : <ImagePlus />}
       </Button>
-      <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" aria-label="Picture file" onChange={async (event) => {
-        const file = event.target.files?.[0];
+      <input ref={inputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" aria-label="Picture file" onChange={(event) => {
+        const files = Array.from(event.target.files ?? []);
         event.target.value = "";
-        if (!file) return;
-        setBusy(true); onBusyChange?.(true); setError("");
-        try { onUploaded(await uploadPicture(file)); }
-        catch (error) { setError(error instanceof Error ? error.message : "Picture upload failed."); }
-        finally { setBusy(false); onBusyChange?.(false); }
+        void upload(files);
       }} />
       {error && <p role="alert" className="mt-2 max-w-xs text-xs text-destructive">{error}</p>}
-      <Dialog open={signIn} onOpenChange={setSignIn}>
+      <Dialog open={signIn} onOpenChange={(open) => { setSignIn(open); if (!open) waiting.current = []; }}>
         <DialogContent className="max-w-sm">
           <DialogTitle>Keep your pictures private</DialogTitle>
           <DialogDescription>Sign in to upload and view your pictures. Your chronicles stay in this browser.</DialogDescription>
@@ -57,4 +82,4 @@ export function PictureUpload({ onUploaded, onBusyChange, disabled = false }: { 
       </Dialog>
     </div>
   );
-}
+});

@@ -79,6 +79,7 @@ function Index() {
   if (creatingNew || !campaign) {
     return (
       <CampaignSetup
+        campaigns={all}
         onStart={(c) => {
           setCampaign(c);
           setCreatingNew(false);

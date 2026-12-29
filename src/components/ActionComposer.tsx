@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { PictureUpload } from "@/components/PictureUpload";
+import { PictureUpload, type PictureUploadHandle } from "@/components/PictureUpload";
+import { pastedPictures } from "@/lib/pasted";
 import { PictureAttachment } from "@/components/PictureAttachment";
 import { SuggestedActions } from "@/components/SuggestedActions";
 import { withSuggestion } from "@/lib/suggestions";
@@ -30,6 +31,7 @@ export const ActionComposer = memo(function ActionComposer({ restored, loading, 
   const [uploading, setUploading] = useState(false);
 
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const uploadRef = useRef<PictureUploadHandle>(null);
 
   useEffect(() => {
     if (!restored) return;
@@ -64,18 +66,22 @@ export const ActionComposer = memo(function ActionComposer({ restored, loading, 
         {pictures.map((picture) => <div key={picture.path} className="shrink-0"><PictureAttachment compact picture={picture} onRemove={() => setPictures((items) => items.filter((item) => item.path !== picture.path))} /></div>)}
       </div>
       <div className="mx-auto flex max-w-3xl items-end gap-2">
-        <PictureUpload disabled={loading} onBusyChange={setUploading} onUploaded={(picture) => setPictures((items) => [...items, picture])} />
+        <PictureUpload ref={uploadRef} disabled={loading} onBusyChange={setUploading} onUploaded={(picture) => setPictures((items) => [...items, picture])} />
         <textarea
           ref={textRef}
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          onPaste={(e) => {
+            const files = pastedPictures(e);
+            if (files.length) uploadRef.current?.add(files);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               submit();
             }
           }}
-          placeholder="Describe your action…"
+          placeholder="Describe your action, or paste a picture…"
           rows={2}
           disabled={loading}
           className="min-w-0 flex-1 resize-none rounded border border-border bg-input px-4 py-3 font-serif text-base text-foreground placeholder:text-muted-foreground/60 focus:border-gold focus:outline-none disabled:opacity-50"

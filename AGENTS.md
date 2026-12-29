@@ -17,8 +17,12 @@
 - How people feel about the player and react (`src/lib/reactions.ts`): the rules for the storyteller and the bookkeeper live there, and each card's `nature` says who someone is. Keep them when changing prompts, or everyone drifts back to liking the player. Never spend a separate AI call on them.
 - New people get varied names through `src/lib/names.ts`: letters drawn by the app go with every turn. Never replace this with example names in a prompt, because the AI copies those.
 - The look: `SceneBanner` shows a drawn view of the place, time of day and weather, read by `src/lib/scene.ts` from what the AI already wrote. Never spend an AI call on it.
-- Portraits (`src/lib/portraits.ts`) are small pictures kept inside the campaign, so they come along in backups and "what if" paths. They are never sent to the storyteller; only the picture of whoever narrates is looked at once, to find the lips. The painter never hears secrets or plans.
+- Portraits (`src/lib/portraits.ts`) are small pictures kept inside the campaign, so they come along in backups and "what if" paths. They are never sent to the storyteller. The painter gets the faces of people in the scene: painted ones, and uploaded ones only when the player says the face is made up. The painter never hears secrets or plans.
 - The narrator's face (`src/lib/narrator-face.ts`) moves its lips while reading, also in a picture the player chose. Such a picture must not show a real person.
 - The ledger under each reply is cut out by `src/lib/status.ts` and shown beside the story. Keep it in the saved reply: the AI continues from its numbers.
 - Portraits and the narrator's face are painted only when the player asks.
 - A character can narrate a campaign (`src/lib/campaign-narrator.ts`): same picture as the portrait unless the player chose another. It changes the face and voice, never how the story is written.
+- Lips and eyes are found in the browser by MediaPipe (`src/lib/face-finder.ts`, loaded from a CDN), so blinking and talking cost no credits. The AI looks only when that can't be loaded.
+- The storyteller marks each quote with its speaker (`src/lib/speakers.ts`). `readReply` takes the marks out before saving, and `withSpeakers` puts them back for the storyteller only. `src/lib/cast.ts` gives everyone a voice.
+- Background sound (`src/lib/ambience.ts`, `sound-layers.ts`, `soundscape.ts`) is made by the browser. Keep it soft and close, like ASMR.
+- A place is painted only when the player asks (`src/lib/places.ts`). The drawn view stays the default.

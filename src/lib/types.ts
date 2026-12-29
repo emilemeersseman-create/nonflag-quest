@@ -1,4 +1,5 @@
 import type { CampaignForm } from "./new-campaign";
+import type { Mouth } from "./talking-photo";
 
 export type Role = "user" | "assistant" | "system";
 
@@ -37,12 +38,22 @@ export interface Picture {
 /** What tells one picture from another. */
 export const pictureKey = (p: Picture): string => p.path;
 
+/** Someone who starts speaking at a place in a reply. */
+export interface Speaker {
+  /** Where their quote starts in the text. */
+  at: number;
+  name: string;
+  voice?: "woman" | "man";
+}
+
 export interface ChatMessage {
   id: string;
   role: Role;
   content: string;
   ts: number;
   pictures?: Picture[];
+  /** On a reply: who says what. Missing in replies from before this was kept. */
+  speakers?: Speaker[];
   /** On a reply: who witnessed the scene. Missing when unknown, as in replies from before this was kept. */
   present?: string[];
 }
@@ -145,6 +156,8 @@ export interface Checkpoint {
 export interface Portrait {
   image: string;
   from: "painted" | "uploaded";
+  /** An uploaded face the player says is made up, so it may appear in painted scenes. */
+  madeUp?: boolean;
 }
 
 /** A character who narrates the campaign instead of the app's own narrator. */
@@ -154,7 +167,14 @@ export interface CharacterNarrator {
   /** A picture for narrating only. Without it, the character's portrait is shown. */
   image?: string;
   /** Where the lips are, and in which picture. */
-  lips?: { of: string; mouth: { x: number; y: number; width: number } };
+  lips?: { of: string; mouth: Mouth };
+}
+
+/** A painted view of a place, as a wide JPEG data URL. */
+export interface PaintedPlace {
+  image: string;
+  /** The time of day in the picture. */
+  light: "morning" | "day" | "evening" | "night";
 }
 
 export interface Campaign {
@@ -192,6 +212,12 @@ export interface Campaign {
   /** Faces by the lower-case name of whom they show. Never sent to the AI. */
   portraits?: Record<string, Portrait>;
   narrator?: CharacterNarrator;
+  /** The voice the player chose for someone, by lower-case name. */
+  voices?: Record<string, string>;
+  /** Painted views of places, by a short form of their name. */
+  places?: Record<string, PaintedPlace>;
+  /** True to show the drawn backdrop although there is a painted one. */
+  drawnPlaces?: boolean;
   /** For a "what if" path: the campaign it was copied from, and how many messages they share. */
   branch?: { from: string; at: number };
   /** Oldest first. The older ones are spaced out. */

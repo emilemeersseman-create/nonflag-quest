@@ -4,14 +4,15 @@ import { playTurn, compressAndUpdate, describePicture, fillCharacters, paintScen
 import { COMPRESS_TRIGGER, KEEP_RECENT, nextCardBatch, unsummarizedMessages } from "@/lib/memory";
 import { branch, branchTitle, rereadCost } from "@/lib/branches";
 import { correctionsSince } from "@/lib/edits";
-import { sceneForPainter } from "@/lib/illustration";
+import { facesForPainter, sceneForPainter } from "@/lib/illustration";
 import { withOocRulings } from "@/lib/ooc";
 import { lastActionIndex, undoLastAction, withCheckpoint, withoutLastReply } from "@/lib/undo";
 import { contentForAI, earlierPictureNotes, picturesToDescribe } from "@/lib/picture-notes";
 import { pictureForAI } from "@/lib/pictures";
 import { openingAction, withDescriptions } from "@/lib/new-campaign";
 import { begin } from "@/lib/ready-made";
-import { presentNow, splitPresent, withWitnesses } from "@/lib/witnesses";
+import { readReply, withSpeakers } from "@/lib/speakers";
+import { presentNow, withWitnesses } from "@/lib/witnesses";
 import { storage } from "@/lib/storage";
 import { splitSuggestions } from "@/lib/suggestions";
 import { narrator } from "@/lib/narrator";
@@ -162,7 +163,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
           setup: working.setup,
           summary: working.summary,
           world: working.world,
-          recentMessages: tail.slice(0, -1).map((m) => ({ role: m.role, content: withWitnesses(splitSuggestions(contentForAI(m)).story, m) })),
+          recentMessages: tail.slice(0, -1).map((m) => ({ role: m.role, content: withWitnesses(withSpeakers(splitSuggestions(contentForAI(m)).story, m), m) })),
           present: presentNow(working.messages),
           userMessage: isOpener ? openingAction(working, begin, seen.shown) : contentForAI(tail[tail.length - 1]),
           images: seen.images,
@@ -175,13 +176,13 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
       const aiMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: "assistant",
-        ...splitPresent(narration),
+        ...readReply(narration),
         ts: Date.now(),
       };
 
       working = persist({ ...working, messages: [...working.messages, aiMsg] });
       answered = true;
-      if (mountedRef.current) narrator.autoRead(aiMsg.id, aiMsg.content);
+      if (mountedRef.current) narrator.autoRead(aiMsg.id, aiMsg.content, aiMsg.speakers);
       if (seen.missed) setError(PICTURE_MISSED);
 
       const uncompressedCount = working.messages.length - (working.summarizedThrough + 1);
@@ -304,7 +305,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
     show({ loading: true, error: undefined });
     try {
       const scene = sceneForPainter(campaignRef.current, message.content);
-      show({ ...(await runPaint({ data: { scene } })), loading: false });
+      show({ ...(await runPaint({ data: { scene, faces: facesForPainter(campaignRef.current, message.content) } })), loading: false });
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       show({

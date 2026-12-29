@@ -49,7 +49,7 @@ const MessageItem = memo(function MessageItem({
       )}
       {illustration?.second && (
         <p className="mt-2 text-xs text-muted-foreground">
-          The first image model declined this scene, so a second one painted it. That costs about as much as four turns.
+          The first image model could not paint this scene, so a second one did. That costs about as much as four turns.
         </p>
       )}
 
@@ -58,13 +58,13 @@ const MessageItem = memo(function MessageItem({
       )}
 
       <div className="mt-3 flex flex-wrap items-start gap-2">
-        <ReadAloud id={message.id} text={message.content} />
+        <ReadAloud id={message.id} text={message.content} speakers={message.speakers} />
       {onIllustrate && (
         <Button
           type="button"
           onClick={() => onIllustrate(message)}
           disabled={illustration?.loading}
-          title="Costs about as much as two turns"
+          title="A lifelike picture with the faces you gave people. Costs about as much as two or three turns"
           variant="outline"
           className="rounded border border-gold/40 px-3.5 text-[13px] text-gold transition-colors hover:bg-gold/10 disabled:cursor-not-allowed disabled:opacity-50"
         >

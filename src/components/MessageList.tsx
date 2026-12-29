@@ -10,8 +10,9 @@ import { splitSuggestions } from "@/lib/suggestions";
 const LEDGER_LABELS = ["Location", "Time", "Funds", "Stress", "Inventory", "Reputation"];
 
 export interface Illustration {
-  url?: string;
-  final: boolean;
+  image?: string;
+  /** Painted by the second model, after the first declined. */
+  second?: boolean;
   loading: boolean;
   error?: string;
 }
@@ -60,18 +61,17 @@ const MessageItem = memo(function MessageItem({
         {isLatestAssistant ? formatLedger(story) : stripLedger(story)}
       </ReactMarkdown>
 
-      {illustration?.url && (
-        <figure className="mt-4 overflow-hidden rounded border border-gold/30">
-          <img
-            src={illustration.url}
-            alt="Illustration of the current scene"
-            className={
-              illustration.final
-                ? "block w-full transition-[filter] duration-500"
-                : "block w-full blur-2xl transition-[filter] duration-500"
-            }
-          />
-        </figure>
+      {illustration?.image && (
+        <img
+          src={illustration.image}
+          alt="Illustration of the current scene"
+          className="mt-4 block w-full rounded border border-gold/30"
+        />
+      )}
+      {illustration?.second && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          The first image model declined this scene, so a second one painted it. That costs about as much as four turns.
+        </p>
       )}
 
       {illustration?.error && (
@@ -85,12 +85,13 @@ const MessageItem = memo(function MessageItem({
           type="button"
           onClick={() => onIllustrate(message)}
           disabled={illustration?.loading}
+          title="Costs about as much as two turns"
           variant="outline"
           className="rounded border border-gold/40 px-3 py-1.5 font-serif text-xs uppercase tracking-[0.2em] text-gold transition-colors hover:bg-gold/10 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {illustration?.loading
             ? "Painting the scene…"
-            : illustration?.url
+            : illustration?.image
               ? "Paint again"
               : "Illustrate this scene"}
         </Button>

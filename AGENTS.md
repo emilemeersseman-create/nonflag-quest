@@ -5,3 +5,7 @@
 - Route all speech through `src/lib/narrator.ts` so only one message is read at a time.
 - Keep upload and speech controls in dedicated shared components so setup and chat use the same behavior.
 - Suggested actions are written by the AI at the end of each reply and turned into buttons by `src/lib/suggestions.ts`; never spend a separate AI call on them, and never send one without the player pressing Act.
+- Campaigns are saved in IndexedDB through `src/lib/saves.ts`, never in localStorage, and are backed up to a folder the player chose by `src/lib/backup.ts`.
+- The player outranks everything: "(OOC: ...)" notes and story notes from Ask become rulings (`src/lib/ooc.ts`) that every AI call receives. Never drop them.
+- Any change to the record must keep undo working: call `withCheckpoint` before folding messages in (`src/lib/undo.ts`).
+- Pictures are painted only when the player asks, through `src/lib/painter.ts`.

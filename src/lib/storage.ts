@@ -1,11 +1,10 @@
 import type { Campaign } from "./types";
 import { emptyWorld } from "./types";
 import { readCharacters } from "./characters";
+import { createSaves } from "./saves";
 
 const KEY = "chronicle.campaigns.v1";
 const BACKUP_KEY = "chronicle.campaigns.backup.v1";
-const ACTIVE = "chronicle.activeId.v1";
-const SAVED_AT = "chronicle.savedAt.v1";
 
 export const EXPORT_FORMAT = "chronicle.export.v1";
 
@@ -13,13 +12,6 @@ export interface ChronicleExport {
   format: typeof EXPORT_FORMAT;
   exportedAt: number;
   campaigns: Campaign[];
-}
-
-type Listener = () => void;
-const listeners = new Set<Listener>();
-
-function emit() {
-  for (const l of listeners) l();
 }
 
 function normalize(c: Campaign): Campaign {
@@ -43,90 +35,30 @@ function parse(raw: string | null): Campaign[] | null {
   }
 }
 
-function read(): Campaign[] {
-  if (typeof window === "undefined") return [];
-  const primary = parse(localStorage.getItem(KEY));
-  if (primary) return primary;
-  // Primary store is missing or corrupt — fall back to the last good backup.
-  const backup = parse(localStorage.getItem(BACKUP_KEY));
-  if (backup && backup.length > 0) {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(backup));
-    } catch { /* ignore */ }
-    return backup;
-  }
-  return [];
-}
+const saves = createSaves(
+  {
+    // The backup is only for when the main copy is missing or corrupt.
+    read: () => parse(localStorage.getItem(KEY)) ?? parse(localStorage.getItem(BACKUP_KEY)) ?? [],
+    write: (list) => localStorage.setItem(KEY, JSON.stringify(list)),
+    spareKeys: [BACKUP_KEY],
+  },
+  normalize,
+  (c) => JSON.stringify(exportOf([c])),
+);
 
-let lastWriteError: string | null = null;
-
-function write(list: Campaign[]) {
-  const payload = JSON.stringify(list);
-  try {
-    // Keep the previous good state as a backup before overwriting.
-    const previous = localStorage.getItem(KEY);
-    if (previous) localStorage.setItem(BACKUP_KEY, previous);
-    localStorage.setItem(KEY, payload);
-    localStorage.setItem(SAVED_AT, String(Date.now()));
-    lastWriteError = null;
-  } catch (e) {
-    // Usually quota exhaustion. Drop the backup copy and retry once.
-    try {
-      localStorage.removeItem(BACKUP_KEY);
-      localStorage.setItem(KEY, payload);
-      localStorage.setItem(SAVED_AT, String(Date.now()));
-      lastWriteError = null;
-    } catch {
-      lastWriteError =
-        e instanceof Error && /quota/i.test(e.message)
-          ? "Browser storage is full — export your chronicle to a file before continuing."
-          : "This browser refused to save. Export your chronicle to a file to keep it safe.";
-    }
-  }
-  emit();
+/** Earlier records are only for undo, so a file goes without them. */
+function exportOf(campaigns: Campaign[]): ChronicleExport {
+  return {
+    format: EXPORT_FORMAT,
+    exportedAt: Date.now(),
+    campaigns: campaigns.map((c) => ({ ...c, checkpoints: undefined })),
+  };
 }
 
 export const storage = {
-  subscribe(l: Listener) {
-    listeners.add(l);
-    return () => listeners.delete(l);
-  },
-  lastError(): string | null {
-    return lastWriteError;
-  },
-  savedAt(): number | null {
-    if (typeof window === "undefined") return null;
-    const raw = localStorage.getItem(SAVED_AT);
-    return raw ? Number(raw) : null;
-  },
-  list(): Campaign[] {
-    return read().sort((a, b) => b.updatedAt - a.updatedAt);
-  },
-  get(id: string): Campaign | undefined {
-    return read().find((c) => c.id === id);
-  },
-  save(c: Campaign) {
-    const list = read();
-    const i = list.findIndex((x) => x.id === c.id);
-    c.updatedAt = Date.now();
-    if (i >= 0) list[i] = c;
-    else list.push(c);
-    write(list);
-  },
-  remove(id: string) {
-    write(read().filter((c) => c.id !== id));
-    if (this.activeId() === id) this.setActive(null);
-  },
-  activeId(): string | null {
-    if (typeof window === "undefined") return null;
-    return localStorage.getItem(ACTIVE);
-  },
-  setActive(id: string | null) {
-    if (id) localStorage.setItem(ACTIVE, id);
-    else localStorage.removeItem(ACTIVE);
-  },
+  ...saves,
   create(setup: Campaign["setup"], title: string): Campaign {
-    const c: Campaign = {
+    const c = saves.save({
       id: crypto.randomUUID(),
       title,
       setup,
@@ -136,20 +68,14 @@ export const storage = {
       summary: "",
       summarizedThrough: -1,
       world: emptyWorld(),
-    };
-    this.save(c);
-    this.setActive(c.id);
+    });
+    saves.setActive(c.id);
     return c;
   },
 
   /** Build a portable snapshot of one chronicle, or all of them. */
   exportData(id?: string): ChronicleExport {
-    const all = read();
-    return {
-      format: EXPORT_FORMAT,
-      exportedAt: Date.now(),
-      campaigns: id ? all.filter((c) => c.id === id) : all,
-    };
+    return exportOf(saves.list().filter((c) => !id || c.id === id));
   },
 
   /**
@@ -166,7 +92,6 @@ export const storage = {
             throw new Error("That file isn't a Chronicle export.");
           })();
 
-    const list = read();
     let added = 0;
     let updated = 0;
     let skipped = 0;
@@ -177,19 +102,18 @@ export const storage = {
         continue;
       }
       const c = normalize({ ...candidate });
-      const i = list.findIndex((x) => x.id === c.id);
-      if (i === -1) {
-        list.push(c);
+      const existing = saves.get(c.id);
+      if (!existing) {
+        saves.save(c);
         added++;
-      } else if ((c.updatedAt ?? 0) > (list[i].updatedAt ?? 0)) {
-        list[i] = c;
+      } else if ((c.updatedAt ?? 0) > existing.updatedAt) {
+        saves.save(c);
         updated++;
       } else {
         skipped++;
       }
     }
 
-    write(list);
     return { added, updated, skipped };
   },
 };

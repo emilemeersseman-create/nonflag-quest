@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Campaign, Pace } from "@/lib/types";
 import { PACE_OPTIONS } from "@/lib/types";
+import { BackupMenu } from "@/components/BackupMenu";
 import { NarratorMenu } from "@/components/NarratorMenu";
 import { storage, downloadExport, safeFilename } from "@/lib/storage";
 
@@ -12,7 +13,12 @@ interface Props {
   onDelete: (id: string) => void;
   onUpdate: (c: Campaign) => void;
   onImported: () => void;
+  panel: Panel;
+  onPanel: (panel: Panel) => void;
 }
+
+/** What is open beside the story. */
+export type Panel = "memory" | "ask" | null;
 
 export function CampaignHeader({
   campaign,
@@ -22,26 +28,14 @@ export function CampaignHeader({
   onDelete,
   onUpdate,
   onImported,
+  panel,
+  onPanel,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [paceOpen, setPaceOpen] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    const sync = () => {
-      setSaveError(storage.lastError());
-    };
-    sync();
-    const unsub = storage.subscribe(sync);
-    const t = setInterval(sync, 20000);
-    return () => {
-      unsub();
-      clearInterval(t);
-    };
-  }, []);
 
   useEffect(() => {
     if (!notice) return;
@@ -52,9 +46,8 @@ export function CampaignHeader({
   const currentPace = PACE_OPTIONS.find((p) => p.id === campaign.setup.pace) ?? PACE_OPTIONS[1];
 
   const setPace = (pace: Pace) => {
-    const next: Campaign = { ...campaign, setup: { ...campaign.setup, pace } };
-    storage.save(next);
-    onUpdate(next);
+    const next = storage.update(campaign.id, (c) => ({ ...c, setup: { ...c.setup, pace } }));
+    if (next) onUpdate(next);
     setPaceOpen(false);
   };
 
@@ -91,9 +84,22 @@ export function CampaignHeader({
 
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/80 px-4 py-3 backdrop-blur sm:px-6">
+    <header className="relative z-30 flex flex-wrap items-center justify-between gap-3 border-b border-border bg-background/80 px-4 py-3 backdrop-blur sm:px-6">
       <div className="min-w-0 break-words font-serif text-lg leading-tight text-foreground">{campaign.title}</div>
       <div className="relative flex flex-wrap items-center gap-2">
+        {(["memory", "ask"] as const).map((p) => (
+          <button
+            key={p}
+            onClick={() => onPanel(panel === p ? null : p)}
+            aria-pressed={panel === p}
+            title={p === "memory" ? "See and correct what the AI remembers" : "Ask a question outside the story"}
+            className={`rounded border px-3 py-1.5 text-xs uppercase tracking-[0.2em] hover:border-gold hover:text-gold ${
+              panel === p ? "border-gold text-gold" : "border-border text-muted-foreground"
+            }`}
+          >
+            {p === "memory" ? "Memory" : "Ask"}
+          </button>
+        ))}
         <div className="relative">
           <button
             onClick={() => setPaceOpen((o) => !o)}
@@ -122,6 +128,7 @@ export function CampaignHeader({
           )}
         </div>
         <NarratorMenu />
+        <BackupMenu />
         <button
           onClick={() => setOpen((o) => !o)}
           className="rounded border border-border px-3 py-1.5 text-xs uppercase tracking-[0.2em] text-muted-foreground hover:border-gold hover:text-gold"
@@ -223,8 +230,8 @@ export function CampaignHeader({
                 Restore from a file…
               </button>
               <p className="px-2 pb-1 pt-1 text-[11px] leading-snug text-muted-foreground">
-                Chronicles live in this browser. Export a file to keep them safe or carry them to
-                another device.
+                Chronicles live in this browser. The Backup button saves them to a folder by itself.
+                Use a file to carry them to another device.
               </p>
             </div>
           </div>
@@ -238,15 +245,11 @@ export function CampaignHeader({
           className="hidden"
         />
 
-        {(notice || saveError) && (
+        {notice && (
           <div
-            className={`absolute left-0 top-full z-30 mt-2 w-96 max-w-[calc(100vw-2rem)] rounded border px-3 py-2 text-xs ${
-              saveError
-                ? "border-destructive/50 bg-destructive/10 text-destructive"
-                : "border-gold/40 bg-popover text-foreground"
-            }`}
+            className="absolute left-0 top-full z-30 mt-2 w-96 max-w-[calc(100vw-2rem)] rounded border border-gold/40 bg-popover px-3 py-2 text-xs text-foreground"
           >
-            {saveError ?? notice}
+            {notice}
           </div>
         )}
       </div>

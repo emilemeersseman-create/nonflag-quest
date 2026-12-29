@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PictureUpload } from "@/components/PictureUpload";
 import { PictureAttachment } from "@/components/PictureAttachment";
@@ -6,7 +6,15 @@ import { SuggestedActions } from "@/components/SuggestedActions";
 import { withSuggestion } from "@/lib/suggestions";
 import type { Picture } from "@/lib/types";
 
+/** An action the player took back, to change or send again. */
+export interface RestoredAction {
+  id: string;
+  text: string;
+  pictures: Picture[];
+}
+
 interface Props {
+  restored: RestoredAction | null;
   loading: boolean;
   suggestions: string[];
   onSend: (text: string, pictures: Picture[]) => void;
@@ -16,12 +24,19 @@ interface Props {
  * Keeps the textarea's value in its own local state so typing never re-renders
  * the (potentially very long) chronicle transcript.
  */
-export const ActionComposer = memo(function ActionComposer({ loading, suggestions, onSend }: Props) {
+export const ActionComposer = memo(function ActionComposer({ restored, loading, suggestions, onSend }: Props) {
   const [input, setInput] = useState("");
   const [pictures, setPictures] = useState<Picture[]>([]);
   const [uploading, setUploading] = useState(false);
 
   const textRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!restored) return;
+    setInput((typed) => [restored.text, typed.trim()].filter(Boolean).join("\n"));
+    setPictures((added) => [...restored.pictures, ...added]);
+    textRef.current?.focus();
+  }, [restored]);
 
   const pick = (text: string) => {
     setInput((current) => withSuggestion(current, text, suggestions));
@@ -74,7 +89,7 @@ export const ActionComposer = memo(function ActionComposer({ loading, suggestion
         </Button>
       </div>
       <div className="mx-auto mt-2 max-w-3xl text-center text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
-        Enter to act · Shift+Enter for a new line
+        Enter to act · Shift+Enter for a new line · (OOC: ...) to instruct the AI
       </div>
     </form>
   );

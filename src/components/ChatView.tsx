@@ -17,6 +17,7 @@ import { begin } from "@/lib/ready-made";
 import { readReply, withSpeakers } from "@/lib/speakers";
 import { presentNow, withWitnesses } from "@/lib/witnesses";
 import { storage } from "@/lib/storage";
+import { splitPicture, waitingPictures, withoutShown } from "@/lib/picture-box";
 import { keptPace, weight, type ScenePace } from "@/lib/scene-pace";
 import { splitSuggestions } from "@/lib/suggestions";
 import { ledgerToSend } from "@/lib/status";
@@ -166,6 +167,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
       const tail = unsummarizedMessages(working);
       const firstSent = working.messages.length - tail.length;
 
+      const waiting = waitingPictures(working);
       const { narration } = await runTurn({
         data: {
           setup: working.setup,
@@ -177,16 +179,19 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
           ledger: ledgerToSend(working.messages, firstSent),
           userMessage: isOpener ? openingAction(working, begin, seen.shown) : contentForAI(tail[tail.length - 1]),
           images: seen.images,
+          boxNotes: waiting.map((p) => p.note),
           pictureNotes: earlierPictureNotes(working.messages, firstSent, working.setup.pictures),
           rulings: (working.rulings ?? []).map((r) => r.text),
           corrections: correctionsSince(working, firstSent),
         },
       });
 
+      const { content: told, shown } = splitPicture(narration, waiting);
       const aiMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: "assistant",
-        ...readReply(narration),
+        ...readReply(told),
+        ...(shown && { shown }),
         ...keptPace(scenePace),
         ts: Date.now(),
       };
@@ -352,6 +357,9 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
 
   const painted = useMemo(() => newestByMessage(campaign.paintings), [campaign.paintings]);
 
+  /** Take a picture from the box out of a reply. Not while the Chronicler writes, which would bring it back. */
+  const hidePicture = useCallback((id: string) => changeRef.current((c) => withoutShown(c, id)), []);
+
   const openBranch = useRef(onBranch);
   openBranch.current = onBranch;
   const branching = useMemo<Branching>(
@@ -397,6 +405,8 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
             illustrations={illustrations}
             painted={painted}
             onIllustrate={handleIllustrate}
+            box={campaign.box}
+            onHidePicture={loading ? undefined : hidePicture}
             branching={branching}
           />
 

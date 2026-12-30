@@ -1,24 +1,31 @@
 import { memo } from "react";
 import ReactMarkdown from "react-markdown";
-import type { ChatMessage, Painting } from "@/lib/types";
+import type { BoxPicture, ChatMessage, Painting } from "@/lib/types";
 import { PictureAttachment } from "@/components/PictureAttachment";
 import { BranchButton, type Branching } from "@/components/BranchButton";
+import { ShownPicture } from "@/components/ShownPicture";
 import { ScenePicture, type Illustration } from "@/components/ScenePicture";
 import { messageAnchor } from "@/components/WorldBook";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Button } from "@/components/ui/button";
+import { shownIn } from "@/lib/picture-box";
 import { splitStatus } from "@/lib/status";
 
 const MessageItem = memo(function MessageItem({
   message,
   illustration,
   painting,
+  own,
+  onHidePicture,
   onIllustrate,
   branching,
 }: {
   message: ChatMessage;
   illustration?: Illustration;
   painting?: Painting;
+  /** The player's own picture that came with this reply. */
+  own?: BoxPicture;
+  onHidePicture?: (messageId: string) => void;
   onIllustrate?: (message: ChatMessage) => void;
   branching: Branching;
 }) {
@@ -36,6 +43,7 @@ const MessageItem = memo(function MessageItem({
     <article id={messageAnchor(message.id)} className="prose-chronicle scroll-mt-4">
       <ReactMarkdown>{splitStatus(message.content).story}</ReactMarkdown>
 
+      {own && <ShownPicture picture={own} by={message.shown?.by} onHide={onHidePicture && (() => onHidePicture(message.id))} />}
       <ScenePicture illustration={illustration} painting={painting} />
 
       <div className="mt-3 flex flex-wrap items-start gap-2">
@@ -66,6 +74,8 @@ export const MessageList = memo(function MessageList({
   messages,
   illustrations,
   painted,
+  box,
+  onHidePicture,
   onIllustrate,
   branching,
 }: {
@@ -73,6 +83,8 @@ export const MessageList = memo(function MessageList({
   illustrations?: Record<string, Illustration>;
   /** The newest picture of every reply that has one. */
   painted?: Map<string, Painting>;
+  box?: BoxPicture[];
+  onHidePicture?: (messageId: string) => void;
   onIllustrate?: (message: ChatMessage) => void;
   branching: Branching;
 }) {
@@ -85,6 +97,8 @@ export const MessageList = memo(function MessageList({
           message={m}
           illustration={illustrations?.[m.id]}
           painting={painted?.get(m.id)}
+          own={shownIn(m, box)}
+          onHidePicture={m.shown ? onHidePicture : undefined}
           onIllustrate={m.role === "assistant" ? onIllustrate : undefined}
           branching={branching}
         />

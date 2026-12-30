@@ -17,7 +17,7 @@ import { begin } from "@/lib/ready-made";
 import { readReply, withSpeakers } from "@/lib/speakers";
 import { presentNow, withWitnesses } from "@/lib/witnesses";
 import { storage } from "@/lib/storage";
-import { splitPicture, waitingPictures, withoutShown } from "@/lib/picture-box";
+import { offeredPictures, ownPictures, readPicture, withoutShown } from "@/lib/picture-box";
 import { keptPace, weight, type ScenePace } from "@/lib/scene-pace";
 import { splitSuggestions } from "@/lib/suggestions";
 import { ledgerToSend } from "@/lib/status";
@@ -25,6 +25,7 @@ import { narrator } from "@/lib/narrator";
 import { MessageList } from "@/components/MessageList";
 import type { Illustration } from "@/components/ScenePicture";
 import type { Branching } from "@/components/BranchButton";
+import { FilmMode } from "@/components/FilmMode";
 import { SceneStrip } from "@/components/SceneStrip";
 import { StatusList } from "@/components/StatusList";
 import { TurnActions } from "@/components/TurnActions";
@@ -46,6 +47,10 @@ interface Props {
   /** Words from the panel to put in the text box. */
   offered: string | null;
   onOfferTaken: () => void;
+  /** Show the story full screen. */
+  film: boolean;
+  /** The player left the full screen, perhaps with words that were not sent yet. */
+  onFilmEnd: (typed: string) => void;
 }
 
 /** The server accepts this many pictures per action; any others arrive as descriptions. */
@@ -53,7 +58,7 @@ const MAX_IMAGES = 6;
 const PICTURE_MISSED =
   "The Chronicler could not fully read your picture, so it may be missing from this reply or from later ones. It will be tried again on your next action.";
 
-export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, onBranch, offered, onOfferTaken }: Props) {
+export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, onBranch, offered, onOfferTaken, film, onFilmEnd }: Props) {
   const [fillingCards, setFillingCards] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [restored, setRestored] = useState<RestoredAction | null>(null);
@@ -167,7 +172,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
       const tail = unsummarizedMessages(working);
       const firstSent = working.messages.length - tail.length;
 
-      const waiting = waitingPictures(working);
+      const offers = offeredPictures(working);
       const { narration } = await runTurn({
         data: {
           setup: working.setup,
@@ -179,14 +184,14 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
           ledger: ledgerToSend(working.messages, firstSent),
           userMessage: isOpener ? openingAction(working, begin, seen.shown) : contentForAI(tail[tail.length - 1]),
           images: seen.images,
-          boxNotes: waiting.map((p) => p.note),
+          boxNotes: offers.map((p) => p.note),
           pictureNotes: earlierPictureNotes(working.messages, firstSent, working.setup.pictures),
           rulings: (working.rulings ?? []).map((r) => r.text),
           corrections: correctionsSince(working, firstSent),
         },
       });
 
-      const { content: told, shown } = splitPicture(narration, waiting);
+      const { content: told, shown } = readPicture(narration, offers, working.messages.at(-1)?.content);
       const aiMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: "assistant",
@@ -355,6 +360,10 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const own = useMemo(
+    () => ownPictures({ box: campaign.box, messages: campaign.messages, setup: campaign.setup }),
+    [campaign.box, campaign.messages, campaign.setup],
+  );
   const painted = useMemo(() => newestByMessage(campaign.paintings), [campaign.paintings]);
 
   /** Take a picture from the box out of a reply. Not while the Chronicler writes, which would bring it back. */
@@ -391,6 +400,16 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+      {film && (
+        <FilmMode
+          campaign={campaign}
+          loading={loading}
+          error={error}
+          unkept={latest && illustrations[latest.id]?.unkept?.image}
+          onSend={(text) => void send(text)}
+          onClose={onFilmEnd}
+        />
+      )}
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-10">
         <div className="space-y-8">
           {(campaign.setup.pictures?.length ?? 0) > 0 && <div className="flex flex-wrap gap-3">{campaign.setup.pictures?.map((picture) => <PictureAttachment key={picture.path} compact picture={picture} />)}</div>}
@@ -405,7 +424,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
             illustrations={illustrations}
             painted={painted}
             onIllustrate={handleIllustrate}
-            box={campaign.box}
+            own={own}
             onHidePicture={loading ? undefined : hidePicture}
             branching={branching}
           />

@@ -35,6 +35,8 @@ function Index() {
   const wide = useWide();
   const [panel, setPanel] = useState<Panel>(null);
   const [book, setBook] = useState(false);
+  /** The story fills the screen, as a film. */
+  const [film, setFilm] = useState(false);
   /** Words the panel puts in the player's text box. */
   const [offered, setOffered] = useState<string | null>(null);
   /** Campaigns the Chronicler is writing for right now. */
@@ -162,7 +164,7 @@ function Index() {
           onClose={() => setBook(false)}
         />
       )}
-      <SceneBanner campaign={campaign} onChange={change(campaign.id)}>{!wide && narratorFigure(true)}</SceneBanner>
+      <SceneBanner campaign={campaign} onChange={change(campaign.id)} onFilm={() => setFilm(true)}>{!wide && narratorFigure(true)}</SceneBanner>
       <div className="relative flex min-h-0 flex-1">
         <StatusList
           messages={campaign.messages}
@@ -180,6 +182,11 @@ function Index() {
           }}
           offered={offered}
           onOfferTaken={() => setOffered(null)}
+          film={film}
+          onFilmEnd={(typed) => {
+            setFilm(false);
+            if (typed) setOffered(typed);
+          }}
           busy={!!busy[campaign.id]}
           onBusy={(b) => setBusy((all) => ({ ...all, [campaign.id]: b }))}
         />

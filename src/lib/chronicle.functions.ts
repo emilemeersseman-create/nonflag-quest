@@ -20,7 +20,7 @@ import { PRESENT_FORMAT, WITNESS_RULES, sceneFor } from "./witnesses";
 import { TIES_FIELD } from "./ties";
 import { SPEAKER_FORMAT } from "./speakers";
 import { paint } from "./painter";
-import { boxNote } from "./picture-box";
+import { BOX_ENDING, boxNote } from "./picture-box";
 import { TALK_ENDING, scenePaceNote } from "./scene-pace";
 
 const ledgerEntrySchema = z.object({
@@ -247,6 +247,7 @@ function turnNotes(data: z.infer<typeof turnInputSchema>): string {
     data.scenePace === "talk"
       ? TALK_ENDING
       : "END YOUR REPLY as the format says, also where earlier replies here lack a part: the six-line ledger, the three suggestions, and the Present line. In the scene, every spoken line has its [[name|w]] or [[name|m]] mark right before the quotation mark.",
+    data.boxNotes.length > 0 && BOX_ENDING,
   ]
     .filter(Boolean)
     .join("\n\n");

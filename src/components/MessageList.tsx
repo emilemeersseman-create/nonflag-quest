@@ -1,34 +1,24 @@
 import { memo } from "react";
 import ReactMarkdown from "react-markdown";
-import type { ChatMessage } from "@/lib/types";
-import { BigPicture } from "@/components/BigPicture";
+import type { ChatMessage, Painting } from "@/lib/types";
 import { PictureAttachment } from "@/components/PictureAttachment";
 import { BranchButton, type Branching } from "@/components/BranchButton";
-import { PaintedWith } from "@/components/PaintedWith";
+import { ScenePicture, type Illustration } from "@/components/ScenePicture";
+import { messageAnchor } from "@/components/WorldBook";
 import { ReadAloud } from "@/components/ReadAloud";
 import { Button } from "@/components/ui/button";
 import { splitStatus } from "@/lib/status";
 
-export interface Illustration {
-  image?: string;
-  /** Painted by the second model, after the first declined. */
-  second?: boolean;
-  /** Which milder version it is (1 to 4), when both models declined the scene as written. */
-  milder?: number;
-  /** Whose portraits the painter was given. */
-  faces?: string[];
-  loading: boolean;
-  error?: string;
-}
-
 const MessageItem = memo(function MessageItem({
   message,
   illustration,
+  painting,
   onIllustrate,
   branching,
 }: {
   message: ChatMessage;
   illustration?: Illustration;
+  painting?: Painting;
   onIllustrate?: (message: ChatMessage) => void;
   branching: Branching;
 }) {
@@ -43,32 +33,10 @@ const MessageItem = memo(function MessageItem({
     );
   }
   return (
-    <article className="prose-chronicle">
+    <article id={messageAnchor(message.id)} className="prose-chronicle scroll-mt-4">
       <ReactMarkdown>{splitStatus(message.content).story}</ReactMarkdown>
 
-      {illustration?.image && (
-        <BigPicture
-          src={illustration.image}
-          alt="Illustration of the current scene"
-          className="mt-4 block w-full max-w-3xl rounded border border-gold/30"
-        />
-      )}
-      {illustration?.image && <PaintedWith names={illustration.faces} />}
-      {illustration?.image && !!illustration.milder && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          The image models declined this scene as it is written, so this is a milder version of it
-          (step {illustration.milder} of 4).
-        </p>
-      )}
-      {illustration?.second && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          The first image model could not paint this scene, so a second one did. That costs about as much as four turns.
-        </p>
-      )}
-
-      {illustration?.error && (
-        <p className="mt-2 text-sm text-destructive">{illustration.error}</p>
-      )}
+      <ScenePicture illustration={illustration} painting={painting} />
 
       <div className="mt-3 flex flex-wrap items-start gap-2">
         <ReadAloud id={message.id} text={message.content} speakers={message.speakers} />
@@ -83,7 +51,7 @@ const MessageItem = memo(function MessageItem({
         >
           {illustration?.loading
             ? "Painting the scene…"
-            : illustration?.image
+            : illustration?.unkept || painting
               ? "Paint again"
               : "Illustrate this scene"}
         </Button>
@@ -97,11 +65,14 @@ const MessageItem = memo(function MessageItem({
 export const MessageList = memo(function MessageList({
   messages,
   illustrations,
+  painted,
   onIllustrate,
   branching,
 }: {
   messages: ChatMessage[];
   illustrations?: Record<string, Illustration>;
+  /** The newest picture of every reply that has one. */
+  painted?: Map<string, Painting>;
   onIllustrate?: (message: ChatMessage) => void;
   branching: Branching;
 }) {
@@ -113,6 +84,7 @@ export const MessageList = memo(function MessageList({
           key={m.id}
           message={m}
           illustration={illustrations?.[m.id]}
+          painting={painted?.get(m.id)}
           onIllustrate={m.role === "assistant" ? onIllustrate : undefined}
           branching={branching}
         />

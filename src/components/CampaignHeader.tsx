@@ -6,7 +6,15 @@ import { NarratorMenu } from "@/components/NarratorMenu";
 import { SoundMenu } from "@/components/SoundMenu";
 import { StoryAiMenu } from "@/components/StoryAiMenu";
 import { asTree } from "@/lib/branches";
-import { storage, downloadExport, safeFilename } from "@/lib/storage";
+import { album } from "@/lib/album";
+import { storage, downloadExport, safeFilename, type ChronicleExport } from "@/lib/storage";
+
+/** A file gets the painted scenes too, one by one because they are large. */
+async function withPictures(data: ChronicleExport): Promise<ChronicleExport> {
+  const campaigns: Campaign[] = [];
+  for (const c of data.campaigns) campaigns.push(await album.pack(c));
+  return { ...data, campaigns };
+}
 
 interface Props {
   campaign: Campaign;
@@ -18,6 +26,8 @@ interface Props {
   onImported: () => void;
   panel: Panel;
   onPanel: (panel: Panel) => void;
+  /** Open the album, map and relationship web. */
+  onBook: () => void;
 }
 
 /** What is open beside the story. */
@@ -33,6 +43,7 @@ export function CampaignHeader({
   onImported,
   panel,
   onPanel,
+  onBook,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [paceOpen, setPaceOpen] = useState(false);
@@ -54,17 +65,17 @@ export function CampaignHeader({
     setPaceOpen(false);
   };
 
-  const exportOne = () => {
+  const exportOne = async () => {
     downloadExport(
-      storage.exportData(campaign.id),
+      await withPictures(storage.exportData(campaign.id)),
       `${safeFilename(campaign.title)}.chronicle.json`,
     );
     setOpen(false);
     setNotice("Chronicle saved to your downloads.");
   };
 
-  const exportAll = () => {
-    downloadExport(storage.exportData(), `all-chronicles-${safeFilename(new Date().toISOString().slice(0, 10))}.chronicle.json`);
+  const exportAll = async () => {
+    downloadExport(await withPictures(storage.exportData()), `all-chronicles-${safeFilename(new Date().toISOString().slice(0, 10))}.chronicle.json`);
     setOpen(false);
     setNotice(`All ${allCampaigns.length} chronicles saved to your downloads.`);
   };
@@ -74,7 +85,9 @@ export function CampaignHeader({
     e.target.value = "";
     if (!file) return;
     try {
-      const result = storage.importData(await file.text());
+      const found = JSON.parse(await file.text());
+      await album.unpack(found?.campaigns ?? found);
+      const result = storage.importData(JSON.stringify(found));
       onImported();
       setOpen(false);
       setNotice(
@@ -103,6 +116,13 @@ export function CampaignHeader({
             {p === "memory" ? "Memory" : "Ask"}
           </button>
         ))}
+        <button
+          onClick={onBook}
+          title="Your painted scenes, the places you have been, and who is bound to whom"
+          className="min-h-10 rounded border border-border px-3.5 text-[13px] text-foreground hover:border-gold hover:text-gold"
+        >
+          Album, map, people
+        </button>
         <div className="relative">
           <button
             onClick={() => setPaceOpen((o) => !o)}

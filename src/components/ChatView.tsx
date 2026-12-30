@@ -7,6 +7,8 @@ import { correctionsSince } from "@/lib/edits";
 import { facesOnly } from "@/lib/face-only";
 import { facesForPainter, justBefore, sceneForPainter } from "@/lib/illustration";
 import { withOocRulings } from "@/lib/ooc";
+import { album } from "@/lib/album";
+import { newestByMessage, paintingOf, withPainting } from "@/lib/paintings";
 import { lastActionIndex, undoLastAction, withCheckpoint, withoutLastReply } from "@/lib/undo";
 import { contentForAI, earlierPictureNotes, picturesToDescribe } from "@/lib/picture-notes";
 import { pictureForAI } from "@/lib/pictures";
@@ -17,7 +19,8 @@ import { presentNow, withWitnesses } from "@/lib/witnesses";
 import { storage } from "@/lib/storage";
 import { splitSuggestions } from "@/lib/suggestions";
 import { narrator } from "@/lib/narrator";
-import { MessageList, type Illustration } from "@/components/MessageList";
+import { MessageList } from "@/components/MessageList";
+import type { Illustration } from "@/components/ScenePicture";
 import type { Branching } from "@/components/BranchButton";
 import { SceneStrip } from "@/components/SceneStrip";
 import { StatusList } from "@/components/StatusList";
@@ -312,8 +315,17 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
         faces,
         justBefore(campaignRef.current.messages, message.id),
       );
-      const painting = await runPaint({ data: { scene, faces } });
-      show({ ...painting, faces: faces.map((f) => f.name), loading: false });
+      const { image, ...made } = await runPaint({ data: { scene, faces } });
+      const about = { ...made, faces: faces.map((f) => f.name) };
+      try {
+        const painting = paintingOf(campaignRef.current, message.id, about);
+        await album.keep(painting.id, image);
+        onChange((c) => withPainting(c, painting));
+        show({ loading: false, unkept: undefined });
+      } catch (e) {
+        console.error("the picture could not be kept:", e);
+        show({ loading: false, unkept: { image, ...about } });
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       show({
@@ -327,6 +339,8 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const painted = useMemo(() => newestByMessage(campaign.paintings), [campaign.paintings]);
 
   const openBranch = useRef(onBranch);
   openBranch.current = onBranch;
@@ -371,6 +385,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
           <MessageList
             messages={campaign.messages}
             illustrations={illustrations}
+            painted={painted}
             onIllustrate={handleIllustrate}
             branching={branching}
           />

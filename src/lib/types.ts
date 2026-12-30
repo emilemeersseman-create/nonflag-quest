@@ -67,6 +67,8 @@ export interface ChatMessage {
   pictures?: Picture[];
   /** On a reply: who says what. Missing in replies from before this was kept. */
   speakers?: Speaker[];
+  /** On a reply: where the scene is, when the storyteller names it apart from the ledger. */
+  place?: string;
   /** On a reply: who witnessed the scene. Missing when unknown, as in replies from before this was kept. */
   present?: string[];
 }
@@ -75,6 +77,16 @@ export interface LedgerEntry {
   label: string;
   value: string; // free-form: "£12,000", "120 ducats", etc.
   note?: string;
+}
+
+/** How one character is bound to another, for the relationship web. */
+export type TieKind = "love" | "friend" | "hate" | "owes" | "family" | "works for";
+
+export interface Tie {
+  to: string;
+  kind: TieKind;
+  /** In a few words, such as "sister" or "owes him 200 guilders". */
+  what: string;
 }
 
 /** Everything remembered about one character. The app never deletes a card. */
@@ -90,6 +102,8 @@ export interface Character {
   knows: string[]; // what they know, including secrets
   lastSeen: string;
   family?: string;
+  /** Bonds with other characters, as far as the player knows. Never sent to the storyteller. */
+  ties?: Tie[];
   born?: string;
   died?: string;
 }
@@ -188,6 +202,24 @@ export interface PaintedPlace {
   light: "morning" | "day" | "evening" | "night";
 }
 
+/** A painted scene in the album. The picture itself is kept apart, see `album.ts`. */
+export interface Painting {
+  id: string;
+  /** The reply it shows. That reply may have been taken back since. */
+  messageId: string;
+  /** How many messages came before that reply. */
+  at: number;
+  ts: number;
+  where: string;
+  when: string;
+  /** Its name in the backup folder. */
+  file: string;
+  /** Whose portraits the painter was given. */
+  faces?: string[];
+  second?: boolean;
+  milder?: number;
+}
+
 export interface Campaign {
   id: string;
   title: string;
@@ -229,6 +261,8 @@ export interface Campaign {
   places?: Record<string, PaintedPlace>;
   /** True to show the drawn backdrop although there is a painted one. */
   drawnPlaces?: boolean;
+  /** Every painted scene, oldest first. */
+  paintings?: Painting[];
   /** For a "what if" path: the campaign it was copied from, and how many messages they share. */
   branch?: { from: string; at: number };
   /** Oldest first. The older ones are spaced out. */

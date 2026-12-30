@@ -17,6 +17,7 @@ import { namingNote } from "./names";
 import { playerWord, splitAnswer, withOocReminder } from "./ooc";
 import { FEELINGS_RULE, NATURE_FIELD, REACTION_REMINDER, REACTION_RULES, STANDING_FIELD } from "./reactions";
 import { PRESENT_FORMAT, WITNESS_RULES, sceneFor } from "./witnesses";
+import { TIES_FIELD } from "./ties";
 import { SPEAKER_FORMAT } from "./speakers";
 import { paint } from "./painter";
 
@@ -38,6 +39,7 @@ const characterSchema = z.object({
   knows: z.array(z.string()),
   lastSeen: z.string(),
   family: z.string().optional(),
+  ties: z.array(z.object({ to: z.string(), kind: z.enum(["love", "friend", "hate", "owes", "family", "works for"]), what: z.string() })).optional(),
   born: z.string().optional(),
   died: z.string().optional(),
 });
@@ -165,7 +167,7 @@ CORE RULES — READ CAREFULLY:
 AFTER THE SCENE, EVERY REPLY HAS THIS EXACT LEDGER BLOCK (markdown, after a --- horizontal rule). Each entry MUST be its own markdown list item on its own line — never run them together on one line:
 
 ---
-- **Location**: <where they are right now>
+- **Location**: <building or spot, town; a place is written the same way every time>
 - **Time**: <time of day / short in-scene clock>
 - **Funds**: <exact amount with currency symbol>
 - **Stress**: <Low / Medium / High>
@@ -295,6 +297,7 @@ const characterUpdates = {
       },
       lastSeen: { type: "string", description: "Where and when the player last saw them" },
       family: { type: "string", description: "Complete list of known family ties, e.g. 'son of Marta Vogel, married to Lena'" },
+      ties: TIES_FIELD,
       born: { type: "string", description: "Birth year or age with date, only if stated" },
       died: { type: "string", description: "When and how they died, only if they did" },
     },
@@ -451,7 +454,7 @@ Era: ${data.setup.era}. Setting: ${data.setup.setting}`,
         {
           role: "user",
           content: `CARDS SO FAR:
-${describeCharacters(data.characters, namedIn(data.characters, transcript), Infinity)}
+${describeCharacters(data.characters, namedIn(data.characters, transcript), Infinity, undefined, true)}
 
 KNOWN RELATIONSHIPS:
 ${data.relationships.map((r) => `- ${r.label}: ${r.value}`).join("\n") || "(none)"}
@@ -512,7 +515,7 @@ ${openBoxesRule(data.setup)}${data.setup.past ? CONTINUED_RULE : ""}- Never inve
 ${JSON.stringify({ ...data.world, characters: undefined, matters: undefined, leverage: undefined })}
 
 CHARACTER CARDS (full for people named in the new transcript):
-${describeCharacters(data.world.characters, namedIn(data.world.characters, transcript), Infinity)}
+${describeCharacters(data.world.characters, namedIn(data.world.characters, transcript), Infinity, undefined, true)}
 
 ${dealingsForRecord(data.world.matters, data.world.leverage)}
 

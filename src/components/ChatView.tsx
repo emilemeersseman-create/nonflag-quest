@@ -17,7 +17,9 @@ import { begin } from "@/lib/ready-made";
 import { readReply, withSpeakers } from "@/lib/speakers";
 import { presentNow, withWitnesses } from "@/lib/witnesses";
 import { storage } from "@/lib/storage";
+import { keptPace, weight, type ScenePace } from "@/lib/scene-pace";
 import { splitSuggestions } from "@/lib/suggestions";
+import { ledgerToSend } from "@/lib/status";
 import { narrator } from "@/lib/narrator";
 import { MessageList } from "@/components/MessageList";
 import type { Illustration } from "@/components/ScenePicture";
@@ -151,6 +153,8 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
 
     try {
       const isOpener = working.messages.length === 0;
+      // The opening has a whole world to set up, so it is always told at the normal pace.
+      const scenePace: ScenePace = isOpener ? "normal" : (working.scenePace ?? "normal");
       // The opening scene looks at the pictures chosen during setup.
       const fresh = (isOpener ? working.setup.pictures : working.messages.at(-1)?.pictures) ?? [];
       const seen = await lookAtPictures(working, fresh);
@@ -169,6 +173,8 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
           world: working.world,
           recentMessages: tail.slice(0, -1).map((m) => ({ role: m.role, content: withWitnesses(withSpeakers(splitSuggestions(contentForAI(m)).story, m), m) })),
           present: presentNow(working.messages),
+          scenePace,
+          ledger: ledgerToSend(working.messages, firstSent),
           userMessage: isOpener ? openingAction(working, begin, seen.shown) : contentForAI(tail[tail.length - 1]),
           images: seen.images,
           pictureNotes: earlierPictureNotes(working.messages, firstSent, working.setup.pictures),
@@ -181,6 +187,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
         id: crypto.randomUUID(),
         role: "assistant",
         ...readReply(narration),
+        ...keptPace(scenePace),
         ts: Date.now(),
       };
 
@@ -189,8 +196,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
       if (mountedRef.current) narrator.autoRead(aiMsg.id, aiMsg.content, aiMsg.speakers);
       if (seen.missed) setError(PICTURE_MISSED);
 
-      const uncompressedCount = working.messages.length - (working.summarizedThrough + 1);
-      if (uncompressedCount > COMPRESS_TRIGGER) {
+      if (weight(unsummarizedMessages(working)) > COMPRESS_TRIGGER) {
         const compressUpTo = working.messages.length - KEEP_RECENT;
         const slice = working.messages.slice(working.summarizedThrough + 1, compressUpTo);
         if (slice.length > 0) {
@@ -250,7 +256,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
         pictures,
       };
       const next = storage.update(campaignRef.current.id, (c) =>
-        withOocRulings({ ...c, messages: [...c.messages, message] }, message),
+        withOocRulings({ ...c, messages: [...c.messages, { ...message, ...keptPace(c.scenePace) }] }, message),
       );
       if (!next) return;
       onUpdate(next);
@@ -302,6 +308,10 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
   }, []);
 
   const handleSend = useCallback((text: string, pictures: Picture[]) => void send(text, pictures), [send]);
+
+  const changeRef = useRef(onChange);
+  changeRef.current = onChange;
+  const setPace = useCallback((scenePace: ScenePace) => changeRef.current((c) => ({ ...c, scenePace })), []);
 
   const handleIllustrate = useCallback(async (message: ChatMessage) => {
     const show = (illustration: Illustration) =>
@@ -415,7 +425,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
         </div>
       </div>
 
-      <ActionComposer restored={restored} loading={loading} suggestions={suggestions} onSend={handleSend} />
+      <ActionComposer restored={restored} loading={loading} suggestions={suggestions} pace={campaign.scenePace} onPace={setPace} onSend={handleSend} />
     </div>
   );
 }

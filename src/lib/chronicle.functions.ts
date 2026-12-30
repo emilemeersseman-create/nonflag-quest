@@ -20,6 +20,7 @@ import { PRESENT_FORMAT, WITNESS_RULES, sceneFor } from "./witnesses";
 import { TIES_FIELD } from "./ties";
 import { SPEAKER_FORMAT } from "./speakers";
 import { paint } from "./painter";
+import { TALK_ENDING, scenePaceNote } from "./scene-pace";
 
 const ledgerEntrySchema = z.object({
   label: z.string(),
@@ -109,6 +110,10 @@ const turnInputSchema = z.object({
   userMessage: z.string(),
   /** Who witnessed the latest scene. Missing when unknown. */
   present: z.array(z.string()).optional(),
+  /** How this reply is told. */
+  scenePace: z.enum(["talk", "linger", "normal", "move"]).default("normal"),
+  /** The latest status list, when none of the recent messages has one. */
+  ledger: z.string().default(""),
   /** Pictures attached to this action, as data URLs. */
   images: z.array(imageSchema).max(6).default([]),
   /** What earlier pictures showed. */
@@ -232,8 +237,12 @@ function turnNotes(data: z.infer<typeof turnInputSchema>): string {
     dealingsForStory(world.matters, world.leverage, scene),
     REACTION_REMINDER,
     namingNote(),
+    data.ledger && `LEDGER AS IT STANDS, from the last reply that had one:\n${data.ledger}`,
+    scenePaceNote(data.scenePace),
     playerWord(data.rulings, data.corrections),
-    "END YOUR REPLY as the format says, also where earlier replies here lack a part: the six-line ledger, the three suggestions, and the Present line. In the scene, every spoken line has its [[name|w]] or [[name|m]] mark right before the quotation mark.",
+    data.scenePace === "talk"
+      ? TALK_ENDING
+      : "END YOUR REPLY as the format says, also where earlier replies here lack a part: the six-line ledger, the three suggestions, and the Present line. In the scene, every spoken line has its [[name|w]] or [[name|m]] mark right before the quotation mark.",
   ]
     .filter(Boolean)
     .join("\n\n");

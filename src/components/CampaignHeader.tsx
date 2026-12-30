@@ -129,7 +129,7 @@ export function CampaignHeader({
             className="rounded border border-border min-h-10 px-3.5 text-[13px] text-foreground hover:border-gold hover:text-gold"
             title="Adjust how fast your fortune scales"
           >
-            Pace: <span className="text-gold">{currentPace.label}</span>
+            Fortune: <span className="text-gold">{currentPace.label}</span>
           </button>
           {paceOpen && (
             <div className="absolute left-0 top-full z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded border border-border bg-popover p-2 shadow-gold">

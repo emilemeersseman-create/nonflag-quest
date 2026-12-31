@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { playTurn, compressAndUpdate, describePicture, fillCharacters, paintScene } from "@/lib/chronicle.functions";
+import { useRunTurn } from "@/hooks/use-run-turn";
+import { compressAndUpdate, describePicture, fillCharacters, paintScene } from "@/lib/chronicle.functions";
 import { COMPRESS_TRIGGER, KEEP_RECENT, nextCardBatch, unsummarizedMessages } from "@/lib/memory";
 import { branch, branchTitle, rereadCost } from "@/lib/branches";
 import { correctionsSince } from "@/lib/edits";
@@ -66,7 +67,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
   const scrollRef = useRef<HTMLDivElement>(null);
   const openerSent = useRef(false); // effects run twice in development, which would pay for two openings
 
-  const runTurn = useServerFn(playTurn);
+  const runTurn = useRunTurn();
   const runCompress = useServerFn(compressAndUpdate);
   const runDescribe = useServerFn(describePicture);
   const runPaint = useServerFn(paintScene);

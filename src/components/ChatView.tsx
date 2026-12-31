@@ -23,6 +23,7 @@ import { keptPace, weight, type ScenePace } from "@/lib/scene-pace";
 import { splitSuggestions } from "@/lib/suggestions";
 import { ledgerToSend } from "@/lib/status";
 import { narrator } from "@/lib/narrator";
+import { noticeReady } from "@/lib/ready-notice";
 import { MessageList } from "@/components/MessageList";
 import type { Illustration } from "@/components/ScenePicture";
 import type { Branching } from "@/components/BranchButton";
@@ -205,6 +206,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
       working = persist({ ...working, messages: [...working.messages, aiMsg] });
       answered = true;
       if (mountedRef.current) narrator.autoRead(aiMsg.id, aiMsg.content, aiMsg.speakers);
+      noticeReady(working.title);
       if (seen.missed) setError(PICTURE_MISSED);
 
       if (weight(unsummarizedMessages(working)) > COMPRESS_TRIGGER) {
@@ -241,6 +243,7 @@ export function ChatView({ campaign, onUpdate, onChange, busy: loading, onBusy, 
       }
     } catch (e) {
       if (previous && !answered) persist(previous);
+      if (!answered) noticeReady(working.title, true);
       const msg = e instanceof Error ? e.message : "Something went wrong.";
       if (msg.includes("RATE_LIMIT"))
         setError("You're sending turns too quickly. Wait a moment and try again.");
